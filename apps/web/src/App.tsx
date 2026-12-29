@@ -1136,7 +1136,7 @@ export function App() {
         <Dialog open={about} onOpenChange={setAbout}>
           <DialogContent className="sm:max-w-sm">
             <DialogHeader>
-              <DialogTitle>{t("关于 NeoRead")}</DialogTitle>
+              <DialogTitle>{t("关于 NeoRead")} Plus</DialogTitle>
               <DialogDescription>
                 {t("本地优先的论文与电子书阅读器")}
               </DialogDescription>
@@ -1147,17 +1147,17 @@ export function App() {
                 <dd>{version}</dd>
               </div>
               <div className="flex items-center justify-between">
-                <dt className="text-muted-foreground">{t("官网")}</dt>
+                <dt className="text-muted-foreground">GitHub Releases</dt>
                 <dd>
                   <a
-                    href="https://neoread.app"
+                    href="https://github.com/zwplus/NeoRead/releases"
                     className="underline-offset-4 hover:underline"
                     onClick={(e) => {
                       e.preventDefault();
-                      openExternalLink("https://neoread.app");
+                      openExternalLink("https://github.com/zwplus/NeoRead/releases");
                     }}
                   >
-                    neoread.app
+                    zwplus/NeoRead
                   </a>
                 </dd>
               </div>

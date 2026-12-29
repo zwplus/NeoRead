@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { canUpdateInPlace, stageUpdate } from "./mac-squirrel";
 import {
   DailyUpdateChecker,
+  releaseURL,
   type ReleaseUpdate,
   type UpdateState,
 } from "./updates";
@@ -192,10 +193,10 @@ export async function startUpdateService(window: BrowserWindow) {
         const windows = process.platform === "win32";
         const selected = await dialog.showMessageBox(window, {
           type: "info",
-          message: `NeoRead ${result.update.version} 可用`,
+          message: `${windows ? "NeoRead Plus" : "NeoRead"} ${result.update.version} 可用`,
           detail: `${
             windows
-              ? `当前版本：${app.getVersion()}。下载并校验后，NeoRead 会保存阅读数据并退出，自动安装后重新打开。`
+              ? `当前版本：${app.getVersion()}。下载并校验后，NeoRead Plus 会保存阅读数据并退出，自动安装后重新打开。`
               : `当前版本：${app.getVersion()}。下载并校验后将打开 DMG，请将 NeoRead 拖入 Applications 完成更新。安装前请退出当前 NeoRead。`
           }\n\n安装包从 GitHub 下载，速度较慢时可开启代理加速。`,
           buttons: [windows ? "下载并安装" : "下载安装包", "稍后"],
@@ -239,16 +240,13 @@ export async function startUpdateService(window: BrowserWindow) {
             });
             if (!downloading && selected.response === 0 && alive()) {
               try {
-                await shell.openExternal(
-                  "https://github.com/cynicalight/NeoRead/releases/latest",
-                );
+                await shell.openExternal(releaseURL);
               } catch {
                 if (alive())
                   await dialog.showMessageBox(window, {
                     type: "error",
                     message: "无法打开发布页",
-                    detail:
-                      "请在浏览器中访问 https://github.com/cynicalight/NeoRead/releases/latest",
+                    detail: `请在浏览器中访问 ${releaseURL}`,
                   });
               }
             }

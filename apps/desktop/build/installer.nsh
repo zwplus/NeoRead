@@ -17,15 +17,15 @@
 !macroend
 
 !macro customInstall
-  !insertmacro neoreadRegisterType "pdf" "NeoRead.pdf" "PDF Document"
-  !insertmacro neoreadRegisterType "epub" "NeoRead.epub" "EPUB Book"
+  !insertmacro neoreadRegisterType "pdf" "NeoReadPlus.pdf" "PDF Document"
+  !insertmacro neoreadRegisterType "epub" "NeoReadPlus.epub" "EPUB Book"
   WriteRegStr SHELL_CONTEXT "Software\Classes\Applications\${APP_EXECUTABLE_FILENAME}\shell\open\command" "" '"$appExe" "%1"'
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
 !macro customUnInstall
-  !insertmacro neoreadUnregisterType "pdf" "NeoRead.pdf"
-  !insertmacro neoreadUnregisterType "epub" "NeoRead.epub"
+  !insertmacro neoreadUnregisterType "pdf" "NeoReadPlus.pdf"
+  !insertmacro neoreadUnregisterType "epub" "NeoReadPlus.epub"
   DeleteRegKey SHELL_CONTEXT "Software\Classes\Applications\${APP_EXECUTABLE_FILENAME}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
@@ -296,6 +296,12 @@
         !endif
       !endif
     !endif
+    ; Never install the fork on top of the original application's directory.
+    ${If} ${FileExists} "$INSTDIR\NeoRead.exe"
+      MessageBox MB_OK|MB_ICONSTOP "请选择独立的 NeoRead Plus 安装目录，不能覆盖原版 NeoRead。" /SD IDOK
+      SetErrorLevel 2
+      Quit
+    ${EndIf}
     Push $INSTDIR
     Call neoreadCheckInstallation
     Pop $neoreadNewRoot
@@ -384,7 +390,7 @@
           SetErrorLevel 2
           Quit
         ${EndIf}
-        StrCpy $neoreadMigrationUserData "$0\NeoRead"
+        StrCpy $neoreadMigrationUserData "$0\NeoRead Plus"
       !endif
 
       ; Use the new bundled program, with a private working directory.

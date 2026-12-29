@@ -9,7 +9,7 @@ import {
   selectRelease,
 } from "./updates";
 function release(version = "0.2.0") {
-  // GitHub's public /releases/latest JSON contains a tag, not REST assets.
+  // Only tag and release status should affect the URLs we construct.
   return { tag_name: `v${version}` };
 }
 function checksums(...files: string[]) {
@@ -17,7 +17,7 @@ function checksums(...files: string[]) {
 }
 const manifest = checksums(
   "NeoRead-0.2.0-mac-arm64.dmg",
-  "NeoRead-0.2.0-win-x64.exe",
+  "NeoReadPlus-0.2.0-win-x64.exe",
 );
 describe("release boundaries", () => {
   it("compares versions numerically and never downgrades", () => {
@@ -41,7 +41,18 @@ describe("release boundaries", () => {
       selectRelease(value, "0.1.0", "darwin", "arm64", manifest),
     ).toThrow();
   });
-  it("selects only the running platform's official installer", () => {
+  it("rejects a stock Windows installer even under a newer tag", () => {
+    expect(
+      selectRelease(
+        release(),
+        "0.1.0",
+        "win32",
+        "x64",
+        checksums("NeoRead-0.2.0-win-x64.exe"),
+      ),
+    ).toEqual({ status: "pending" });
+  });
+  it("selects only the running platform's fork installer", () => {
     const mac = selectRelease(release(), "0.1.0", "darwin", "arm64", manifest);
     const windows = selectRelease(release(), "0.1.0", "win32", "x64", manifest);
     expect(mac.status === "available" && mac.update.installer).toBe(
@@ -49,11 +60,11 @@ describe("release boundaries", () => {
     );
     expect(windows.status === "available" && windows.update).toEqual({
       version: "0.2.0",
-      installer: "NeoRead-0.2.0-win-x64.exe",
+      installer: "NeoReadPlus-0.2.0-win-x64.exe",
       downloadURL:
-        "https://github.com/cynicalight/NeoRead/releases/download/v0.2.0/NeoRead-0.2.0-win-x64.exe",
+        "https://github.com/zwplus/NeoRead/releases/download/v0.2.0/NeoReadPlus-0.2.0-win-x64.exe",
       checksumURL:
-        "https://github.com/cynicalight/NeoRead/releases/download/v0.2.0/SHA256SUMS.txt",
+        "https://github.com/zwplus/NeoRead/releases/download/v0.2.0/SHA256SUMS.txt",
     });
     expect(
       selectRelease(release(), "0.1.0", "darwin", "x64", manifest).status,
@@ -84,7 +95,7 @@ describe("release boundaries", () => {
     expect(mac.status === "available" && mac.update.archive).toEqual({
       installer: "NeoRead-0.2.0-mac-arm64.zip",
       downloadURL:
-        "https://github.com/cynicalight/NeoRead/releases/download/v0.2.0/NeoRead-0.2.0-mac-arm64.zip",
+        "https://github.com/zwplus/NeoRead/releases/download/v0.2.0/NeoRead-0.2.0-mac-arm64.zip",
     });
     const intel = selectRelease(
       release(),
@@ -181,16 +192,16 @@ describe("daily scheduling", () => {
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch).toHaveBeenNthCalledWith(
       1,
-      "https://github.com/cynicalight/NeoRead/releases/latest",
+      "https://api.github.com/repos/zwplus/NeoRead/releases/latest",
       expect.objectContaining({
-        headers: { Accept: "application/json" },
+        headers: { Accept: "application/vnd.github+json" },
         redirect: "follow",
         credentials: "omit",
       }),
     );
     expect(fetch).toHaveBeenNthCalledWith(
       2,
-      "https://github.com/cynicalight/NeoRead/releases/download/v0.2.0/SHA256SUMS.txt",
+      "https://github.com/zwplus/NeoRead/releases/download/v0.2.0/SHA256SUMS.txt",
       expect.objectContaining({ redirect: "follow", credentials: "omit" }),
     );
     expect(state).toEqual({ lastAttempt: day, lastChecked: day });

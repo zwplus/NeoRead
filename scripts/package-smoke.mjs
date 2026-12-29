@@ -20,7 +20,7 @@ const temporary = await mkdtemp(join(tmpdir(), "neoread-package-smoke-"));
 const isolated = join(temporary, windows ? "NeoRead" : "NeoRead.app");
 const app = windows ? isolated : join(isolated, "Contents");
 const resources = join(app, windows ? "resources" : "Resources");
-const electron = join(app, windows ? "NeoRead.exe" : "MacOS/NeoRead");
+const electron = join(app, windows ? "NeoRead Plus.exe" : "MacOS/NeoRead");
 let child;
 let stopped;
 try {

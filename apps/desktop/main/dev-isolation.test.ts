@@ -8,7 +8,7 @@ it("keeps packaged behavior regardless of development opt-ins", () => {
   ]) {
     expect(devIsolation({ isPackaged: true, env })).toEqual({
       userDataDirectory: null,
-      registerProtocol: true,
+      registerProtocol: process.platform !== "win32",
       enableConnector: true,
     });
   }
