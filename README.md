@@ -68,6 +68,8 @@ AI 在这里是辅助理解原文的工具，而不是替代原文的捷径。�
 
 所有书籍与文献原文件都原样保存在本地文件夹中，阅读进度、批注、笔记与对话记录存放在同一目录的 SQLite 数据库里（macOS 已安装桌面版默认位于 `~/Library/Application Support/NeoRead/library/`，`pnpm desktop` 位于 `NeoRead Dev/library/`，`pnpm dev` 网页模式位于项目根目录的 `.neoread/`）。可在「设置 → 书库位置」中将数据目录迁移到自定义文件夹（旧版迁移规则见[迁移说明](docs/neoread-migration.md)）；日常备份只需先关闭软件，再复制整个数据文件夹即可。
 
+本分支桌面版可选用[坚果云 / WebDAV 双向同步](docs/webdav.md)。无需 NeoRead 账号，默认关闭。首次连接请备份书库并使用独立目录。
+
 ## 从源码运行
 
 本地编译需要 **Node.js 22+、pnpm 10.30.3 和 Go 1.26.5+**。
