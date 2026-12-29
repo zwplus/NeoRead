@@ -1,6 +1,13 @@
+const windows = process.platform === "win32";
 module.exports = {
-  appId: "io.github.cynicalight.neoread",
-  productName: "NeoRead",
+  appId: windows
+    ? "io.github.zwplus.neoreadplus"
+    : "io.github.cynicalight.neoread",
+  productName: windows ? "NeoRead Plus" : "NeoRead",
+  // Electron derives the profile and single-instance lock from the packaged name.
+  ...(windows && {
+    extraMetadata: { name: "neoread-plus", productName: "NeoRead Plus" },
+  }),
   directories: { output: "../../release" },
   files: ["dist/**/*", "package.json"],
   extraResources: [{ from: "staging", to: ".", filter: ["**/*"] }],
@@ -11,7 +18,7 @@ module.exports = {
   compression: "maximum",
   npmRebuild: false,
   publish: null,
-  protocols: [{ name: "NeoRead", schemes: ["neoread"] }],
+  protocols: windows ? [] : [{ name: "NeoRead", schemes: ["neoread"] }],
   mac: {
     compression: "normal",
     // The zip is the Squirrel.Mac in-place update payload.
@@ -52,7 +59,7 @@ module.exports = {
     icon: "../../assets/icons/windows/icon.ico",
     // Skip only code signing; resource editing still embeds the icon and version info.
     signExecutable: false,
-    artifactName: "NeoRead-${version}-win-${arch}.${ext}",
+    artifactName: "NeoReadPlus-${version}-win-${arch}.${ext}",
   },
   nsis: {
     oneClick: false,

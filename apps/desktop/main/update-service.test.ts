@@ -77,7 +77,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(day * 10);
   vi.clearAllMocks();
-  assets = ["NeoRead-0.2.0-mac-arm64.dmg", "NeoRead-0.2.0-win-x64.exe"];
+  assets = ["NeoRead-0.2.0-mac-arm64.dmg", "NeoReadPlus-0.2.0-win-x64.exe"];
   mocks.inPlace.mockResolvedValue(true);
   mocks.stage.mockResolvedValue(undefined);
   mocks.app.isPackaged = true;
@@ -151,7 +151,7 @@ it("shows download progress in the taskbar and the app, then clears it", async (
   vi.stubGlobal("process", { ...process, platform: "win32", arch: "x64" });
   mocks.spawn.mockReturnValue({ on: vi.fn().mockReturnThis(), unref: vi.fn() });
   mocks.dialog.mockResolvedValue({ response: 0 });
-  downloadWithProgress("C:\\test\\NeoRead-0.2.0-win-x64.exe");
+  downloadWithProgress("C:\\test\\NeoReadPlus-0.2.0-win-x64.exe");
   const service = await startUpdateService(window);
   stop = service.stop;
   await vi.advanceTimersByTimeAsync(15_000);
@@ -226,7 +226,7 @@ it("caps the taskbar progress when more bytes arrive than announced", async () =
       onProgress?: (received: number, total?: number) => void,
     ) => {
       onProgress?.(3 * 1024 * 1024, 2 * 1024 * 1024);
-      return "C:\\test\\NeoRead-0.2.0-win-x64.exe";
+      return "C:\\test\\NeoReadPlus-0.2.0-win-x64.exe";
     },
   );
   const service = await startUpdateService(window);
@@ -241,12 +241,12 @@ it("installs the verified Windows update silently after NeoRead quits", async ()
   child.on.mockReturnValue(child);
   mocks.spawn.mockReturnValue(child);
   mocks.dialog.mockResolvedValue({ response: 0 });
-  mocks.download.mockResolvedValue("C:\\test\\NeoRead-0.2.0-win-x64.exe");
+  mocks.download.mockResolvedValue("C:\\test\\NeoReadPlus-0.2.0-win-x64.exe");
   const service = await startUpdateService(window);
   stop = service.stop;
   await service.check();
   expect(mocks.download).toHaveBeenCalledWith(
-    expect.objectContaining({ installer: "NeoRead-0.2.0-win-x64.exe" }),
+    expect.objectContaining({ installer: "NeoReadPlus-0.2.0-win-x64.exe" }),
     expect.any(String),
     expect.any(Function),
     expect.any(Function),
@@ -261,7 +261,7 @@ it("installs the verified Windows update silently after NeoRead quits", async ()
   expect(mocks.app.once).toHaveBeenCalledTimes(1);
   mocks.app.once.mock.calls[0][1]();
   expect(mocks.spawn).toHaveBeenCalledWith(
-    "C:\\test\\NeoRead-0.2.0-win-x64.exe",
+    "C:\\test\\NeoReadPlus-0.2.0-win-x64.exe",
     ["--updated", "/S", "--force-run"],
     { detached: true, stdio: "ignore" },
   );
@@ -279,7 +279,7 @@ it("stages a signed Mac update silently and installs it on restart", async () =>
     expect.objectContaining({
       installer: "NeoRead-0.2.0-mac-arm64.zip",
       downloadURL:
-        "https://github.com/cynicalight/NeoRead/releases/download/v0.2.0/NeoRead-0.2.0-mac-arm64.zip",
+        "https://github.com/zwplus/NeoRead/releases/download/v0.2.0/NeoRead-0.2.0-mac-arm64.zip",
     }),
     "/test/user-data/updates",
     expect.any(Function),
@@ -372,7 +372,7 @@ it.each([0, 1])(
     );
     if (response === 0)
       expect(mocks.external).toHaveBeenCalledWith(
-        "https://github.com/cynicalight/NeoRead/releases/latest",
+        "https://github.com/zwplus/NeoRead/releases",
       );
     else expect(mocks.external).not.toHaveBeenCalled();
     expect(mocks.download).not.toHaveBeenCalled();

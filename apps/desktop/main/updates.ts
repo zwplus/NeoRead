@@ -1,4 +1,7 @@
-const releaseURL = "https://github.com/cynicalight/NeoRead/releases";
+// All download URLs are derived locally. Never trust URLs from release metadata.
+const repository = "zwplus/NeoRead";
+export const releaseURL = `https://github.com/${repository}/releases`;
+const latestURL = `https://api.github.com/repos/${repository}/releases/latest`;
 export const day = 24 * 60 * 60 * 1000;
 export const retryDelay = 60 * 60 * 1000;
 
@@ -70,9 +73,10 @@ export function selectRelease(
   if (!/^v\d+\.\d+\.\d+$/.test(tag)) throw new Error("发布版本号格式无效");
   if (!newerRelease(tag, installed)) return { status: "current" };
   const target = installerTargets[`${platform}/${arch}`];
-  if (!target) throw new Error("当前平台没有官方更新安装包");
+  if (!target) throw new Error("当前平台没有匹配的更新安装包");
   const version = tag.slice(1);
-  const installer = `NeoRead-${version}-${target}`;
+  const product = platform === "win32" ? "NeoReadPlus" : "NeoRead";
+  const installer = `${product}-${version}-${target}`;
   if (checksums.length > 64 * 1024) throw new Error("更新校验清单超过大小限制");
   const files = new Set<string>();
   for (const line of checksums.split(/\r?\n/).filter(Boolean)) {
@@ -184,10 +188,8 @@ export class DailyUpdateChecker {
     const now = this.options.now?.() ?? Date.now();
     state.lastAttempt = now;
     await save({ ...state });
-    // Like electron-updater's public GitHub provider, use the website's JSON
-    // response to avoid the anonymous REST API quota shared by an entire IP.
-    const response = await request(`${releaseURL}/latest`, {
-      headers: { Accept: "application/json" },
+    const response = await request(latestURL, {
+      headers: { Accept: "application/vnd.github+json" },
       signal: AbortSignal.timeout(20_000),
       redirect: "follow",
       credentials: "omit",

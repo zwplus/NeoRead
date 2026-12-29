@@ -1,4 +1,7 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { cp, mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -170,3 +173,13 @@ if (process.platform === "darwin" && !process.argv.includes("--dir")) {
   await rename(compressed, dmg);
 }
 run(process.execPath, [join(root, "scripts/package-smoke.mjs")]);
+if (process.platform === "win32" && !process.argv.includes("--dir")) {
+  const name = `NeoReadPlus-${app.version}-win-x64.exe`;
+  const digest = createHash("sha256");
+  for await (const chunk of createReadStream(join(root, "release", name)))
+    digest.update(chunk);
+  await writeFile(
+    join(root, "release", "SHA256SUMS.txt"),
+    `${digest.digest("hex")}  ${name}\n`,
+  );
+}
