@@ -13,6 +13,7 @@ export type WebDAVState = Pick<
 > & {
   configured: boolean;
   busy: boolean;
+  revision: number;
   message: string;
   error: string;
   updated: number;

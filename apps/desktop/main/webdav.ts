@@ -32,6 +32,7 @@ type Endpoint = (
 export class WebDAVService {
   private file: string;
   private busy = false;
+  private revision = 0;
   private error = "";
   private message = "";
   private updated = 0;
@@ -90,6 +91,7 @@ export class WebDAVService {
       auto,
       configured: !!this.settings,
       busy: this.busy,
+      revision: this.revision,
       error: this.error,
       message: this.message,
       updated: this.updated,
@@ -141,9 +143,11 @@ export class WebDAVService {
   async run(action: WebDAVAction, draft?: WebDAVDraft): Promise<WebDAVState> {
     if (action === "state" || this.busy || this.stopped) return this.state();
     this.busy = true;
+    this.revision++;
     let history: WebDAVState["history"];
     try {
       this.error = "";
+      this.message = "";
       if (action === "clear") {
         await rm(this.file, { force: true });
         this.settings = undefined;
@@ -176,9 +180,9 @@ export class WebDAVService {
             } finally {
               await rm(temp, { force: true });
             }
+            if (this.settings?.device !== config.device) this.updated = 0;
             this.settings = config;
             this.message = "设置已安全保存";
-            this.updated = 0;
           }
         } else {
           const r = await this.call({
@@ -211,6 +215,12 @@ export class WebDAVService {
       this.busy = false;
       this.schedule();
     }
-    return { ...this.state(), history };
+    const result = { ...this.state(), history };
+    // A probe describes an unsaved draft, never a newly opened settings panel.
+    if (action === "test") {
+      this.message = "";
+      this.error = "";
+    }
+    return result;
   }
 }

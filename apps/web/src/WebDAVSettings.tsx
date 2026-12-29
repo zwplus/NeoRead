@@ -34,7 +34,7 @@ export function WebDAVSettings({ open }: { open: boolean }) {
   const [confirmClear, setConfirmClear] = useState(false);
   const epoch = useRef(0);
   useEffect(() => {
-    const revision = ++epoch.current;
+    let closed = false;
     setDraft({ ...defaultDAV, account: "", password: "" });
     setState(undefined);
     setPending(undefined);
@@ -42,12 +42,27 @@ export function WebDAVSettings({ open }: { open: boolean }) {
     setConfirmClear(false);
     if (!open || !invoke) return;
     let timer: ReturnType<typeof setTimeout>;
-    const poll = async (initial: boolean) => {
+    let initial = true;
+    const poll = async () => {
+      const revision = epoch.current;
+      let delay = 15000;
       try {
         const next = await invoke("state");
+        if (next.busy) delay = 2500;
         if (revision !== epoch.current) return;
-        setState((previous) => ({ ...next, history: previous?.history }));
-        if (initial)
+        setError("");
+        setState((previous) => {
+          // Repeated polls must not restore dismissed feedback or erase a draft's test result.
+          if (
+            previous &&
+            (next.revision < previous.revision ||
+              (next.revision === previous.revision && !previous.busy))
+          )
+            return previous;
+          return { ...next, history: previous?.history };
+        });
+        if (initial) {
+          initial = false;
           setDraft({
             address: next.address,
             directory: next.directory,
@@ -55,19 +70,23 @@ export function WebDAVSettings({ open }: { open: boolean }) {
             account: "",
             password: "",
           });
-        timer = setTimeout(() => void poll(false), next.busy ? 2500 : 15000);
+        }
       } catch {
         if (revision === epoch.current) setError(t("本地同步服务不可用"));
+      } finally {
+        if (!closed) timer = setTimeout(() => void poll(), delay);
       }
     };
-    void poll(true);
+    void poll();
     return () => {
+      closed = true;
       epoch.current++;
       clearTimeout(timer);
     };
   }, [open, invoke]);
   if (!invoke || !open) return null;
   const busy = !!pending || !!state?.busy;
+  const alert = busy ? "" : error || state?.error;
   const dirty =
     !state?.configured ||
     draft.address !== state.address ||
@@ -75,11 +94,20 @@ export function WebDAVSettings({ open }: { open: boolean }) {
     draft.auto !== state.auto ||
     !!draft.account ||
     !!draft.password;
-  const run = async (action: WebDAVAction) => {
-    const revision = epoch.current;
-    setPending(action);
+  const clearFeedback = () => {
+    epoch.current++;
     setError("");
     setConfirmClear(false);
+    setState((previous) => previous && { ...previous, error: "", message: "" });
+  };
+  const edit = (change: Partial<WebDAVDraft>) => {
+    clearFeedback();
+    setDraft({ ...draft, ...change });
+  };
+  const run = async (action: WebDAVAction) => {
+    clearFeedback();
+    const revision = epoch.current;
+    setPending(action);
     try {
       const next = await invoke(
         action,
@@ -88,6 +116,7 @@ export function WebDAVSettings({ open }: { open: boolean }) {
       if (action === "sync" && next.updated)
         void Promise.all([refreshLibrary(), refreshTrash()]).catch(() => {});
       if (revision !== epoch.current) return;
+      setError("");
       setState(next);
       if (
         !next.error &&
@@ -105,7 +134,10 @@ export function WebDAVSettings({ open }: { open: boolean }) {
     } catch {
       if (revision === epoch.current) setError(t("本地同步服务不可用"));
     } finally {
-      if (revision === epoch.current) setPending(undefined);
+      if (revision === epoch.current) {
+        epoch.current++;
+        setPending(undefined);
+      }
     }
   };
   const field = (
@@ -125,7 +157,7 @@ export function WebDAVSettings({ open }: { open: boolean }) {
             secret && state?.configured ? t("已保存，留空沿用") : undefined
           }
           value={draft[key]}
-          onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+          onChange={(e) => edit({ [key]: e.target.value })}
         />
       </label>
     );
@@ -151,7 +183,7 @@ export function WebDAVSettings({ open }: { open: boolean }) {
             aria-label={t("自动同步")}
             disabled={busy || !state}
             checked={draft.auto}
-            onCheckedChange={(auto) => setDraft({ ...draft, auto })}
+            onCheckedChange={(auto) => edit({ auto })}
           />
         </label>
       </div>
@@ -207,7 +239,10 @@ export function WebDAVSettings({ open }: { open: boolean }) {
           ? pending === "test"
             ? t("正在测试连接…")
             : t("正在处理，请稍候…")
-          : state?.message || t("默认关闭。测试连接后保存设置，再点立即同步。")}
+          : alert
+            ? null
+            : state?.message ||
+              t("默认关闭。测试连接后保存设置，再点立即同步。")}
         {state?.updated ? (
           <div>
             {t("最近同步")} {new Date(state.updated).toLocaleString()} ·{" "}
@@ -215,9 +250,9 @@ export function WebDAVSettings({ open }: { open: boolean }) {
           </div>
         ) : null}
       </div>
-      {(error || state?.error) && (
+      {alert && (
         <p role="alert" className="text-destructive text-xs">
-          {error || state?.error}
+          {alert}
         </p>
       )}
       {state?.history && (

@@ -84,3 +84,38 @@ it("retries only when automatic sync is enabled and sanitizes thrown errors", as
   expect(call).toHaveBeenCalledTimes(2);
   app.stop();
 });
+
+it("keeps connection test results exclusive and local to the current draft", async () => {
+  const call = vi.fn().mockResolvedValue(result);
+  const app = new WebDAVService(root, "library", vault, call);
+  await app.run("save", draft);
+  const { updated } = await app.run("sync");
+  expect(updated).toBeGreaterThan(0);
+  const success = await app.run("test", draft);
+  expect(success.message).toContain("连接成功");
+  expect(success.error).toBe("");
+  call.mockResolvedValueOnce({ ...result, error: "拒绝访问" });
+  expect(await app.run("test", { ...draft, password: "wrong" })).toMatchObject({
+    error: "拒绝访问",
+    message: "",
+    updated,
+  });
+  expect(await app.run("state")).toMatchObject({
+    error: "",
+    message: "",
+    updated,
+  });
+  expect(await app.run("test", draft)).toMatchObject({
+    error: "",
+    message: success.message,
+    updated,
+  });
+  expect((await app.run("state")).message).toBe("");
+  expect((await app.run("save", { ...draft, auto: true })).updated).toBe(
+    updated,
+  );
+  expect(
+    (await app.run("save", { ...draft, directory: "Other" })).updated,
+  ).toBe(0);
+  app.stop();
+});
