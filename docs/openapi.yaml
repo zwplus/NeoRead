@@ -4,6 +4,96 @@
   "security": [{ "session": [] }],
   "paths":
     {
+      "/api/webdav":
+        {
+          "post":
+            {
+              "summary": "Test desktop WebDAV settings, sync records, or read local conflicts",
+              "requestBody":
+                {
+                  "required": true,
+                  "content":
+                    {
+                      "application/json":
+                        {
+                          "schema":
+                            {
+                              "type": "object",
+                              "required":
+                                [
+                                  "address",
+                                  "directory",
+                                  "device",
+                                  "account",
+                                  "password",
+                                ],
+                              "properties":
+                                {
+                                  "address": { "type": "string" },
+                                  "directory": { "type": "string" },
+                                  "device":
+                                    { "type": "string", "format": "uuid" },
+                                  "account":
+                                    { "type": "string", "writeOnly": true },
+                                  "password":
+                                    {
+                                      "type": "string",
+                                      "format": "password",
+                                      "writeOnly": true,
+                                    },
+                                  "test": { "type": "boolean" },
+                                  "history": { "type": "boolean" },
+                                  "auto": { "type": "boolean" },
+                                },
+                            },
+                        },
+                    },
+                },
+              "responses":
+                {
+                  "200":
+                    {
+                      "description": "WebDAV result without credentials",
+                      "content":
+                        {
+                          "application/json":
+                            {
+                              "schema":
+                                {
+                                  "type": "object",
+                                  "properties":
+                                    {
+                                      "sent": { "type": "integer" },
+                                      "received": { "type": "integer" },
+                                      "conflicts": { "type": "integer" },
+                                      "error": { "type": "string" },
+                                      "history":
+                                        {
+                                          "type": "array",
+                                          "items":
+                                            {
+                                              "type": "object",
+                                              "properties":
+                                                {
+                                                  "record":
+                                                    { "type": "string" },
+                                                  "created":
+                                                    { "type": "string" },
+                                                  "local": { "type": "string" },
+                                                  "remote":
+                                                    { "type": "string" },
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                  "409": { "description": "Sync already running" },
+                },
+            },
+        },
       "/api/documents/{id}/navigation":
         {
           "get":

@@ -4,6 +4,75 @@
  */
 
 export interface paths {
+    "/api/webdav": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test desktop WebDAV settings, sync records, or read local conflicts */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        address: string;
+                        directory: string;
+                        /** Format: uuid */
+                        device: string;
+                        account: string;
+                        /** Format: password */
+                        password: string;
+                        test?: boolean;
+                        history?: boolean;
+                        auto?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description WebDAV result without credentials */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            sent?: number;
+                            received?: number;
+                            conflicts?: number;
+                            error?: string;
+                            history?: {
+                                record?: string;
+                                created?: string;
+                                local?: string;
+                                remote?: string;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Sync already running */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/{id}/navigation": {
         parameters: {
             query?: never;

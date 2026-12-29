@@ -32,6 +32,7 @@ import (
 )
 
 type Server struct {
+	davMu                  sync.Mutex
 	startupSettings        json.RawMessage
 	processingReady        <-chan struct{}
 	chatReservations       map[string]bool
@@ -135,6 +136,7 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/webdav", s.webDAV)
 	if runtimeenv.Default.Enabled() {
 		mux.HandleFunc("POST /api/desktop-runtime/{stage}", func(w http.ResponseWriter, r *http.Request) {
 			var values map[string]*string
