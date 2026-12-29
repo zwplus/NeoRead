@@ -26,6 +26,7 @@ interface Window {
       settings: import("@neoread/core").ProxySettings,
     ) => Promise<import("@neoread/core").ProxyCheckResult>;
     restart?: () => Promise<void>;
+    webdav?: import("../../../packages/neoread-core/src/webdav").WebDAVRequest;
     libraryLocation?: () => Promise<string>;
     libraryWarning?: () => Promise<string>;
     importLibrary?: () => Promise<boolean>;

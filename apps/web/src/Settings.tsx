@@ -31,6 +31,7 @@ import { LegacyAnnotationMigration } from "./LegacyAnnotationMigration";
 import { DiagnosticExport } from "./DiagnosticExport";
 import { PaperRefreshSettings } from "./PaperRefreshSettings";
 import { PaperTitleTranslationSettings } from "./PaperTitleTranslationSettings";
+import { WebDAVSettings } from "./WebDAVSettings";
 import { LibraryLocationSettings } from "./LibraryLocationSettings";
 import { CommandLineSettings } from "./CommandLineSettings";
 import { ProviderIcon, providerLabel } from "./ProviderIdentity";
@@ -891,6 +892,7 @@ export function Settings({
                 <LibraryLocationSettings open={open} />
               </div>
             )}
+            <WebDAVSettings open={open} />
             {currentLibrary === "papers" && (
               <>
                 <div id="settings-cite-plugin" data-settings-block>

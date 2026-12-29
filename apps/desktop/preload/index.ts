@@ -46,6 +46,8 @@ contextBridge.exposeInMainWorld("neoreadDesktop", {
   checkProxy: (settings: ProxySettings) =>
     proxyRequest("neoread:check-proxy", settings),
   restart: () => proxyRequest("neoread:restart"),
+  webdav: (action: string, draft?: unknown) =>
+    proxyRequest("neoread:webdav", action, draft),
   libraryLocation: () => proxyRequest("neoread:library-location"),
   libraryWarning: () => proxyRequest("neoread:library-warning"),
   importLibrary: () => proxyRequest("neoread:import-library"),

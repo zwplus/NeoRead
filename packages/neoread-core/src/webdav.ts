@@ -1,0 +1,34 @@
+export type WebDAVDraft = {
+  address: string;
+  directory: string;
+  account: string;
+  password: string;
+  auto: boolean;
+};
+export type WebDAVAction =
+  "state" | "save" | "test" | "sync" | "clear" | "history";
+export type WebDAVState = Pick<
+  WebDAVDraft,
+  "address" | "directory" | "auto"
+> & {
+  configured: boolean;
+  busy: boolean;
+  message: string;
+  error: string;
+  updated: number;
+  history?: {
+    record: string;
+    created: string;
+    local: string;
+    remote: string;
+  }[];
+};
+export type WebDAVRequest = (
+  action: WebDAVAction,
+  draft?: WebDAVDraft,
+) => Promise<WebDAVState>;
+export const defaultDAV = {
+  address: "https://dav.jianguoyun.com/dav/",
+  directory: "NeoRead",
+  auto: false,
+};

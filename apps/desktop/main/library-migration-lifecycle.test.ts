@@ -145,6 +145,7 @@ beforeEach(async ({ task }) => {
     app,
     autoUpdater: new EventEmitter(),
     ipcMain: ipc,
+    safeStorage: { isEncryptionAvailable: () => false },
     dialog: { showOpenDialog, showMessageBox, showErrorBox: vi.fn() },
     session: {
       defaultSession: {

@@ -243,6 +243,14 @@ export const settingsDestinations: SettingsDestination[] = [
     keywords: "log 日志 导出 诊断 diagnostic",
   },
   {
+    id: "settings-webdav",
+    tab: "papers",
+    get title() {
+      return t("坚果云 / WebDAV 同步");
+    },
+    keywords: "webdav 坚果云 同步 备份 nutstore jianguoyun sync",
+  },
+  {
     id: "settings-library-location",
     tab: "papers",
     get title() {

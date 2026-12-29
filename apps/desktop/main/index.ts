@@ -1,3 +1,5 @@
+import { WebDAVService } from "./webdav";
+import { safeStorage } from "electron";
 import { renderMarkdownPDF, cancelMarkdownPDF } from "./markdown-pdf";
 import { saveExportFile } from "./export-file";
 import { confirmReaderMigration } from "./migration-confirmation";
@@ -1033,6 +1035,38 @@ app
       settingsSender(event);
       if (typeof id === "string") cancelMarkdownPDF(id);
     });
+    if (!recoveryServer && activeLibrary) {
+      const dav = new WebDAVService(
+        app.getPath("userData"),
+        activeLibrary,
+        safeStorage,
+        async (payload) => {
+          const response = await fetch(url + "/api/webdav", {
+            method: "POST",
+            redirect: "error",
+            headers: {
+              Authorization: `Bearer ${serverToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(payload),
+            signal: runtimeController.signal,
+          });
+          if (!response.ok) throw new Error("WebDAV request failed");
+          const result = await response.json();
+          if (result.received > 0 && !window?.isDestroyed())
+            window?.webContents.send("neoread:library-changed");
+          return result;
+        },
+      );
+      await dav.start();
+      runtimeController.signal.addEventListener("abort", () => dav.stop(), {
+        once: true,
+      });
+      ipcMain.handle("neoread:webdav", (event, action, draft) => {
+        settingsSender(event);
+        return dav.run(action, draft);
+      });
+    }
     ipcMain.handle("neoread:library-location", (event) => {
       settingsSender(event);
       return activeLibrary || "";
