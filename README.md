@@ -64,6 +64,8 @@ AI 在这里是辅助理解原文的工具，而不是替代原文的捷径。�
 
 ## 下载与本地数据
 
+**本分支的 Windows 安装包**使用 NeoRead Plus 独立更新渠道，详情见[安装与更新说明](docs/plus-windows.md)。下方官网和 Pro 镜像信息属于原项目。
+
 可从[官网](https://neoread.app/)或 [GitHub Releases](https://github.com/cynicalight/NeoRead/releases/latest) 下载桌面安装包，提供 Apple Silicon 与 Intel Mac（DMG / 更新 ZIP）、Windows x64（EXE）以及 Ubuntu / Debian Linux（`.deb`）版本。Release 安装包镜像自官方签名的 **NeoRead Pro**；本仓库开放公开源码，可直接编译运行，版本与升级说明见[安装包与发版说明](docs/releasing.md)。桌面端支持更新检查、代理配置与脱敏[诊断日志](docs/diagnostics.md)导出，并附带命令行工具 `neoread`，可在终端中通过运行中的本地服务操作书库与文库（见[命令行说明](docs/cli.md)）。
 
 所有书籍与文献原文件都原样保存在本地文件夹中，阅读进度、批注、笔记与对话记录存放在同一目录的 SQLite 数据库里（macOS 已安装桌面版默认位于 `~/Library/Application Support/NeoRead/library/`，`pnpm desktop` 位于 `NeoRead Dev/library/`，`pnpm dev` 网页模式位于项目根目录的 `.neoread/`）。可在「设置 → 书库位置」中将数据目录迁移到自定义文件夹（旧版迁移规则见[迁移说明](docs/neoread-migration.md)）；日常备份只需先关闭软件，再复制整个数据文件夹即可。
