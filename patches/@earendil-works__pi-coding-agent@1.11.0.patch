@@ -1,0 +1,31 @@
+diff --git a/dist/utils/tools-manager.js b/dist/utils/tools-manager.js
+--- a/dist/utils/tools-manager.js
++++ b/dist/utils/tools-manager.js
+@@ -1,3 +1,7 @@
++import { createHash } from "node:crypto";
++import { readFileSync } from "node:fs";
++import { dirname } from "node:path";
++import { fileURLToPath } from "node:url";
+ import { formatUserAgent } from "@earendil-works/pi-ai";
+ import { spawnSync } from "child_process";
+ import { chmodSync, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "fs";
+@@ -64,6 +68,19 @@
+     const config = TOOLS[tool];
+     if (!config)
+         return null;
++    // NeoRead packages this SDK inside agent.asar and executables beside it.
++    // Fail closed: never substitute a cached, PATH or downloaded executable.
++    if (platform() === "win32" && arch() === "x64" && (tool === "fd" || tool === "rg")) {
++        const archive = import.meta.url.match(/^(.+\/agent\.asar)\//);
++        if (archive) {
++            const root = fileURLToPath(archive[1]);
++            const path = join(dirname(root), "bin", tool + ".exe");
++            const hashes = JSON.parse(readFileSync(join(root, "search-tools.json"), "utf8"));
++            if (createHash("sha256").update(readFileSync(path)).digest("hex") !== hashes[tool])
++                throw new Error("NeoRead bundled tool checksum mismatch: " + tool);
++            return path;
++        }
++    }
+     // Check our tools directory first
+     const localPath = join(getBinDir(), config.binaryName + (platform() === "win32" ? ".exe" : ""));
+     if (existsSync(localPath)) {

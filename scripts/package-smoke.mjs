@@ -8,6 +8,8 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
+import { searchSmoke } from "./windows-search-smoke.mjs";
+
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const windows = process.platform === "win32";
 const source = windows
@@ -17,7 +19,7 @@ const source = windows
       `release/mac${process.arch === "arm64" ? "-arm64" : ""}/NeoRead.app`,
     );
 const temporary = await mkdtemp(join(tmpdir(), "neoread-package-smoke-"));
-const isolated = join(temporary, windows ? "NeoRead" : "NeoRead.app");
+const isolated = join(temporary, windows ? "NeoRead 测试" : "NeoRead.app");
 const app = windows ? isolated : join(isolated, "Contents");
 const resources = join(app, windows ? "resources" : "Resources");
 const electron = join(app, windows ? "NeoRead Plus.exe" : "MacOS/NeoRead");
@@ -86,6 +88,7 @@ try {
   });
   if (agent.error) throw agent.error;
   assert.equal(agent.status, 0, "Packaged pi worker smoke failed");
+  if (windows) await searchSmoke(app);
   const token = randomBytes(32).toString("hex");
   child = spawn(
     join(resources, "bin", `neoread-server${windows ? ".exe" : ""}`),

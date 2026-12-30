@@ -10,3 +10,4 @@ onlyBuiltDependencies:
 patchedDependencies:
   '@earendil-works/pi-ai@1.11.0': patches/@earendil-works__pi-ai@1.11.0.patch
   pdfjs-dist@6.3.289: patches/pdfjs-dist@6.3.289.patch
+  '@earendil-works/pi-coding-agent@1.11.0': patches/@earendil-works__pi-coding-agent@1.11.0.patch

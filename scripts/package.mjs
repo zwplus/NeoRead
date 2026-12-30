@@ -6,6 +6,7 @@ import { cp, mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPackageWithOptions, listPackage } from "@electron/asar";
+import { stageSearchTools } from "./windows-search-tools.mjs";
 import { dedupeOnnxLibraries } from "./dedupe-onnx.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -71,6 +72,7 @@ await cp(
   join(root, "scripts/agent-smoke.mjs"),
   join(staging, "agent/smoke.mjs"),
 );
+if (process.platform === "win32") await stageSearchTools(staging);
 // Keep dependencies intact while avoiding thousands of individual install writes.
 // Native modules need real paths; Electron resolves unpacked archive entries.
 const agentDirectory = join(staging, "agent");
@@ -114,7 +116,7 @@ await cp(
 ).catch(() =>
   console.warn("NeoRead.dotm is missing; the Word plugin is not packaged."),
 );
-await mkdir(join(staging, "bin"));
+await mkdir(join(staging, "bin"), { recursive: true });
 for (const name of ["neoread-server", "neoread"]) {
   const binary = `${name}${process.platform === "win32" ? ".exe" : ""}`;
   await cp(join(desktop, "bin", binary), join(staging, "bin", binary));
