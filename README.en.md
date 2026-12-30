@@ -14,6 +14,7 @@ NeoRead Plus is an **unofficial fork** of [cynicalight/NeoRead](https://github.c
 
 ## What Plus adds
 
+- **PDF supplements (development build)** · Select existing papers, choose **Link as supplements** and pick the main paper. **Manage PDF supplements** in paper details also lets you add a PDF or unlink it. Each file retains its own reader, annotations, translations and chat. See the [quick guide](docs/paper-supplements.md#quick-guide).
 - **Global system prompt** · Edit or restore preferences under **Settings → Agent → Global system prompt**. The default asks the model to answer only explicit questions and distinguish paper claims from inference, citing the relevant passages. Changes apply on the next turn in new and existing workbench and reader chats. Built-in rules and translation settings stay in effect.
 - **Optional sync** · Open **Settings → Papers / Books → [Nutstore / WebDAV sync](docs/webdav.md)** for originals, attachments, progress and notes. Sync is off by default. Enable **Sync translations and parsed documents** separately on each device.
 - **Conflict protection** · Compare a local draft with the latest saved note or annotation before choosing which to keep. You can also keep both. See [editing notes in multiple windows](#editing-notes-in-multiple-windows).
