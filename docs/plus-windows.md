@@ -22,3 +22,24 @@
 4. 用之前安装的 Plus 和空白测试书库检查更新，核对版本、校验结果、重启及书库保留情况。不要上传书库、配置、凭据或整个工作目录。
 
 本说明针对 Plus 的本地打包和自有渠道。仓库内关于原项目 Pro 镜像的说明不适用于这个 Windows 包。
+
+## Agent 离线查找
+
+Windows x64 目录包和安装包在 `resources/bin` 中附带 [fd 10.3.0](https://github.com/sharkdp/fd/releases/tag/v10.3.0) 和 [ripgrep 15.1.0](https://github.com/BurntSushi/ripgrep/releases/tag/15.1.0)。两者选用 MIT 许可，原始版权及许可全文见同目录的 `fd-LICENSE.txt`、`rg-LICENSE.txt`。工具本身可离线查文件名和正文。远程模型仍需要网络。
+
+工作区使用默认权限时，`find` 和 `grep` 仍须通过审批。完全访问模式沿用原有审批策略。只读和工作区写入模式的 `find` 继续通过 Go 限制文件访问，不开放原生 `grep`。阅读对话的工具清单保持不变。
+
+Pi SDK 1.11.0 的 `ensureTool` 原先依次查找 Agent 缓存和 PATH，找不到时可能联网下载。项目通过 pnpm 补丁修改 `getToolPath`，仅在 Windows x64 的 `agent.asar` 内根据模块位置解析这两个程序的绝对路径，按归档内的 `search-tools.json` 校验 SHA-256。缺件或校验失败时工具调用报错，请重新构建或修复安装。不会回退到缓存、PATH 或下载，也不修改系统 PATH。升级 Pi 时须重新检查补丁和权限测试。
+
+### 构建和验证
+
+`pnpm.cmd package:dir` 和 `pnpm.cmd package` 在 Windows x64 上按 [构建脚本](../scripts/windows-search-tools.mjs) 的固定版本从官方 GitHub Releases 下载 ZIP。默认缓存位于 `apps/desktop/bin/search-cache/`，每次打包校验 ZIP、EXE 和 MIT 许可原文。使用系统自带的 `System32/tar.exe` 解包。缓存损坏时会停止构建。
+
+要避免打包时下载这两个工具，请将 `NEOREAD_BUILD_SEARCH_TOOLS` 设为包含以下两个原始 ZIP 的目录绝对路径。显式指定目录后，缺件即报错。其他构建依赖仍需单独准备。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `fd-v10.3.0-x86_64-pc-windows-msvc.zip` | `318aa2a6fa664325933e81fda60d523fff29444129e91ebf0726b5b3bcd8b059` |
+| `ripgrep-15.1.0-x86_64-pc-windows-msvc.zip` | `124510b94b6baa3380d051fdf4650eaa80a302c876d611e9dba0b2e18d87493a` |
+
+打包后可运行 `node scripts/package-smoke.mjs` 重验。脚本将目录包复制到带中文和空格的临时路径，使用随包 Electron 加载真实 Agent，模拟模型响应并禁用测试进程的网络连接。默认权限用空 PATH 和空缓存，完全访问模式放入无效的同名工具，均核对实际启动路径和中文结果。受限模式用模拟宿主目录验证没有调用本地工具。
