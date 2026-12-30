@@ -24,6 +24,8 @@ type TranslationSentence struct {
 	Anchor string `json:"anchor,omitempty"`
 }
 type TranslationBlock struct {
+	// Older rows use the original zh-CN translation namespace.
+	TargetLanguage  string                `json:"targetLanguage,omitempty"`
 	AttemptID       string                `json:"attemptId,omitempty"`
 	Group           *pdfParagraphGroup    `json:"group,omitempty"`
 	BlockID         string                `json:"blockId"`

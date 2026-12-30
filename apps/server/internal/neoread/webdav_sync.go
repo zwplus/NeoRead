@@ -17,12 +17,13 @@ import (
 // require no server-side locks and are discovered by number, not a potentially
 // truncated directory listing. Seen records the causal context of a batch.
 type davDelta struct {
-	Version    int
-	Device     string
-	Seq, Clock int64
-	Seen       map[string]int64
-	Changes    map[string]string
-	Blobs      map[string]davBlob
+	Version      int
+	Device       string
+	Seq, Clock   int64
+	Seen         map[string]int64
+	Changes      map[string]string
+	Blobs        map[string]davBlob
+	ResultDigest string `json:",omitempty"`
 }
 type davRevision struct {
 	Device     string
@@ -34,9 +35,16 @@ type davState struct {
 	Clock   int64
 	Records map[string]davRevision
 	Pending *davDelta
+	Outputs *davOutputIndex `json:",omitempty"`
 }
 
-func (b *davDelta) name() string { return fmt.Sprintf("%s/%012d.json", b.Device, b.Seq) }
+func (d *davClient) logName(b *davDelta) string {
+	prefix := ""
+	if d.outputMode {
+		prefix = "results-v1-"
+	}
+	return fmt.Sprintf("%s/%s%012d.json", b.Device, prefix, b.Seq)
+}
 func (b *davDelta) mark(state *davState, key, value string) {
 	state.Records[key] = davRevision{b.Device, b.Seq, b.Clock, davDigest([]byte(value))}
 }
@@ -46,6 +54,7 @@ func (b *davDelta) advance(st *davState) {
 }
 func (s *Store) davState(scope string) (*davState, error) {
 	if _, err := s.DB.Exec(`CREATE TABLE IF NOT EXISTS webdav_state(scope TEXT PRIMARY KEY, body TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS webdav_output_versions(scope TEXT NOT NULL,record TEXT NOT NULL,hash TEXT NOT NULL,body TEXT NOT NULL,created TEXT NOT NULL,UNIQUE(scope,record,hash));
  CREATE TABLE IF NOT EXISTS webdav_conflicts(scope TEXT NOT NULL,created TEXT NOT NULL,record TEXT NOT NULL,local TEXT NOT NULL,remote TEXT NOT NULL);`); err != nil {
 		return nil, err
 	}
@@ -157,7 +166,7 @@ func (s *Store) davChanges(st *davState, device string) (*davDelta, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &davDelta{1, device, st.Seen[device] + 1, st.Clock + 1, maps.Clone(st.Seen), map[string]string{}, map[string]davBlob{}}
+	b := &davDelta{Version: 1, Device: device, Changes: map[string]string{}}
 	for k, v := range current {
 		if st.Records[k].Digest != davDigest([]byte(v)) {
 			b.Changes[k] = v
@@ -238,34 +247,40 @@ func (s *Store) pushDAV(ctx context.Context, d *davClient, st *davState, b *davD
 	if st.Pending == nil {
 		// Guard against a restored local database reusing an old sequence
 		// number even on servers that ignore conditional writes.
-		if _, status, e := d.request(ctx, "HEAD", b.name(), nil, 0); e != nil {
+		if _, status, e := d.request(ctx, "HEAD", d.logName(b), nil, 0); e != nil {
 			return e
 		} else if status != 404 {
 			return davError("检测到重复的设备序号。请先备份本机书库，再移除本机配置并重新连接。")
 		}
-		for k, v := range b.Changes {
-			hash, kind, e := davResource(k, v)
-			if e != nil {
-				return e
-			}
-			if hash == "" || b.Blobs[hash].Hash != "" {
-				continue
-			}
-			filename := s.davPath(hash, kind)
-			if info, e := os.Lstat(filename); e != nil || !info.Mode().IsRegular() {
-				return davInvalid
-			}
-			if len(b.Blobs) == 0 {
-				if e = d.mkdir(ctx, "objects"); e != nil {
+		if !d.outputMode {
+			for k, v := range b.Changes {
+				hash, kind, e := davResource(k, v)
+				if e != nil {
 					return e
 				}
+				if hash == "" || b.Blobs[hash].Hash != "" {
+					continue
+				}
+				filename := s.davPath(hash, kind)
+				if info, e := os.Lstat(filename); e != nil || !info.Mode().IsRegular() {
+					return davInvalid
+				}
+				if len(b.Blobs) == 0 {
+					if e = d.mkdir(ctx, "objects"); e != nil {
+						return e
+					}
+				}
+				blob, e := d.upload(ctx, filename, hash)
+				if e != nil {
+					return e
+				}
+				b.Blobs[hash] = blob
 			}
-			blob, e := d.upload(ctx, filename, hash)
-			if e != nil {
-				return e
-			}
-			b.Blobs[hash] = blob
 		}
+	}
+	if d.outputMode {
+		b.ResultDigest = ""
+		b.ResultDigest = resultDigest(b)
 	}
 	data, err := json.Marshal(b)
 	if err != nil {
@@ -281,7 +296,7 @@ func (s *Store) pushDAV(ctx context.Context, d *davClient, st *davState, b *davD
 			return err
 		}
 	} else {
-		existing, status, e := d.request(ctx, "GET", b.name(), nil, davMaxLog)
+		existing, status, e := d.request(ctx, "GET", d.logName(b), nil, davMaxLog)
 		if e != nil {
 			return e
 		}
@@ -292,7 +307,7 @@ func (s *Store) pushDAV(ctx context.Context, d *davClient, st *davState, b *davD
 			return s.finishDAV(d, st, b)
 		}
 	}
-	if err = d.put(ctx, b.name(), data); err != nil {
+	if err = d.put(ctx, d.logName(b), data); err != nil {
 		return err
 	}
 	return s.finishDAV(d, st, b)
@@ -300,9 +315,26 @@ func (s *Store) pushDAV(ctx context.Context, d *davClient, st *davState, b *davD
 func (s *Store) finishDAV(d *davClient, st *davState, b *davDelta) error {
 	for k, v := range b.Changes {
 		b.mark(st, k, v)
+		if d.outputMode {
+			st.Outputs.Values[k] = v
+		}
 	}
 	b.advance(st)
 	st.Pending = nil
+	if d.outputMode {
+		tx, err := s.DB.Begin()
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		if err = archiveResults(tx, d.libraryScope(), b); err != nil {
+			return err
+		}
+		if err = st.save(tx, d.scope()); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
 	return st.save(s.DB, d.scope())
 }
 func davBatches(changes map[string]string) []map[string]string {
@@ -328,11 +360,45 @@ func davBatches(changes map[string]string) []map[string]string {
 }
 
 func (s *Server) syncDAV(ctx context.Context, d *davClient, devices []string, result *davResult) error {
+	d.outputs = nil
+	if d.cfg.Results {
+		d.outputMode = true
+		err := s.syncDAVLane(ctx, d, devices, result)
+		d.outputMode = false
+		if err != nil {
+			return err
+		}
+		devices = append(slices.Clone(devices), d.cfg.Device)
+	}
+	if err := s.syncDAVLane(ctx, d, devices, result); err != nil {
+		return err
+	}
+	if d.outputs != nil {
+		return s.installDAVOutputs(ctx, d, result)
+	}
+	return nil
+}
+
+func (s *Server) syncDAVLane(ctx context.Context, d *davClient, devices []string, result *davResult) error {
 	st, err := s.Store.davState(d.scope())
 	if err != nil {
 		return err
 	}
 	device := d.cfg.Device
+	if d.outputMode {
+		d.outputs = st
+		if st.Outputs == nil {
+			st.Outputs = newDAVOutputIndex()
+		}
+		if st.Outputs.Values == nil || st.Outputs.Before == nil {
+			return davInvalid
+		}
+		for k := range st.Outputs.Values {
+			if len(k) < 34 || !davID.MatchString(k[:32]) {
+				return davInvalid
+			}
+		}
+	}
 	for id, n := range st.Seen {
 		if n > 0 && !slices.Contains(devices, id) {
 			return davError("已知设备目录缺失，请检查云端历史，未执行删除。")
@@ -349,7 +415,12 @@ func (s *Server) syncDAV(ctx context.Context, d *davClient, devices []string, re
 			return err
 		}
 	}
-	b, err := s.Store.davChanges(st, device)
+	var b *davDelta
+	if d.outputMode {
+		b, err = s.outputChanges(ctx, d)
+	} else {
+		b, err = s.Store.davChanges(st, device)
+	}
 	if err != nil {
 		return err
 	}
@@ -379,7 +450,7 @@ func (s *Server) syncDAV(ctx context.Context, d *davClient, devices []string, re
 			change := waiting[id]
 			if change == nil {
 				change = &davDelta{Device: id, Seq: next}
-				data, status, e := d.request(ctx, "GET", change.name(), nil, davMaxLog)
+				data, status, e := d.request(ctx, "GET", d.logName(change), nil, davMaxLog)
 				if e != nil {
 					return e
 				}
@@ -390,6 +461,13 @@ func (s *Server) syncDAV(ctx context.Context, d *davClient, devices []string, re
 				var decoded davDelta
 				if status != 200 || json.Unmarshal(data, &decoded) != nil || decoded.Version != 1 || decoded.Device != id || decoded.Seq != next || decoded.Seen[id] != next-1 || decoded.Clock <= 0 || len(decoded.Changes) == 0 {
 					return davInvalid
+				}
+				if d.outputMode {
+					digest := decoded.ResultDigest
+					decoded.ResultDigest = ""
+					if digest != resultDigest(&decoded) {
+						return davInvalid
+					}
 				}
 				change = &decoded
 				waiting[id] = change
@@ -404,8 +482,13 @@ func (s *Server) syncDAV(ctx context.Context, d *davClient, devices []string, re
 			if !ready {
 				continue
 			}
-			if e := s.applyDAV(ctx, d, st, change, result); e != nil {
-				return e
+			if d.outputMode {
+				err = s.Store.mergeOutputDelta(d, change, result)
+			} else {
+				err = s.applyDAV(ctx, d, st, change, result)
+			}
+			if err != nil {
+				return err
 			}
 			delete(waiting, id)
 			advanced = true

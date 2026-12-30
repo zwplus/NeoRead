@@ -27,7 +27,7 @@ import (
 // error, response body, URL or credentials into logs or renderer messages.
 type davConfig struct {
 	Address, Account, Password, Directory, Device string
-	Test, History                                 bool
+	Test, History, Results, Versions              bool
 }
 type davConflict struct {
 	Record  string `json:"record"`
@@ -56,11 +56,16 @@ const (
 )
 
 type davClient struct {
-	cfg   davConfig
-	base  *url.URL
-	http  *http.Client
-	next  time.Time
-	calls int
+	outputMode    bool
+	outputs       *davState
+	outputObjects bool
+	outputStamps  map[string]string
+	sameLayout    map[string]string
+	cfg           davConfig
+	base          *url.URL
+	http          *http.Client
+	next          time.Time
+	calls         int
 }
 
 func newDAV(cfg davConfig) (*davClient, error) {
@@ -78,6 +83,13 @@ func newDAV(cfg davConfig) (*davClient, error) {
 func davDevice(s string) bool   { v, e := uuid.Parse(s); return e == nil && v.String() == s }
 func davDigest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 func (d *davClient) scope() string {
+	base := d.libraryScope()
+	if d.outputMode {
+		return base + "-results-v1"
+	}
+	return base
+}
+func (d *davClient) libraryScope() string {
 	return davDigest([]byte(d.base.String() + "\x00" + d.cfg.Account + "\x00" + d.cfg.Device))
 }
 func davWait(ctx context.Context, delay time.Duration) error {
@@ -354,7 +366,9 @@ func (s *Server) webDAV(w http.ResponseWriter, r *http.Request) {
 	defer s.davMu.Unlock()
 	d, err := newDAV(cfg)
 	var result davResult
-	if err == nil && cfg.History {
+	if err == nil && cfg.Versions {
+		result.History, err = s.Store.davVersions(d.libraryScope())
+	} else if err == nil && cfg.History {
 		result.History, err = s.Store.davHistory(d.scope())
 	} else if err == nil {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Hour)

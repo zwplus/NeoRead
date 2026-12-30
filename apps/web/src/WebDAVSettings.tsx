@@ -31,6 +31,7 @@ export function WebDAVSettings({ open }: { open: boolean }) {
   });
   const [pending, setPending] = useState<WebDAVAction>();
   const [error, setError] = useState("");
+  const [versions, setVersions] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const epoch = useRef(0);
   useEffect(() => {
@@ -67,6 +68,7 @@ export function WebDAVSettings({ open }: { open: boolean }) {
             address: next.address,
             directory: next.directory,
             auto: next.auto,
+            results: next.results === true,
             account: "",
             password: "",
           });
@@ -92,6 +94,7 @@ export function WebDAVSettings({ open }: { open: boolean }) {
     draft.address !== state.address ||
     draft.directory !== state.directory ||
     draft.auto !== state.auto ||
+    !!draft.results !== !!state.results ||
     !!draft.account ||
     !!draft.password;
   const clearFeedback = () => {
@@ -108,6 +111,7 @@ export function WebDAVSettings({ open }: { open: boolean }) {
     clearFeedback();
     const revision = epoch.current;
     setPending(action);
+    setVersions(action === "versions");
     try {
       const next = await invoke(
         action,
@@ -127,6 +131,7 @@ export function WebDAVSettings({ open }: { open: boolean }) {
           address: next.address,
           directory: next.directory,
           auto: next.auto,
+          results: next.results === true,
           account: "",
           password: "",
         });
@@ -186,6 +191,22 @@ export function WebDAVSettings({ open }: { open: boolean }) {
             onCheckedChange={(auto) => edit({ auto })}
           />
         </label>
+        <label className="flex items-center justify-between gap-3 text-sm sm:col-span-2">
+          <span>
+            {t("同步译文与解析结果")}
+            <span className="text-muted-foreground block text-xs leading-5">
+              {t(
+                "可选。包含已完成的译文、版面、OCR 和关联图片，可能显著增加云空间和流量。请在需要的设备上分别启用并保存。",
+              )}
+            </span>
+          </span>
+          <Switch
+            aria-label={t("同步译文与解析结果")}
+            disabled={busy || !state}
+            checked={draft.results === true}
+            onCheckedChange={(results) => edit({ results })}
+          />
+        </label>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -219,6 +240,16 @@ export function WebDAVSettings({ open }: { open: boolean }) {
             onClick={() => void run("history")}
           >
             {t("查看冲突")}
+          </Button>
+        )}
+        {state?.configured && state.results && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => void run("versions")}
+          >
+            {t("查看译文版本")}
           </Button>
         )}
         {(state?.configured || state?.error) && (
@@ -258,9 +289,13 @@ export function WebDAVSettings({ open }: { open: boolean }) {
       {state?.history && (
         <div className="grid max-h-64 gap-2 overflow-auto text-xs">
           <p>
-            {state.history.length
-              ? t("最近 100 组冲突，可复制需要的内容后手动恢复。")
-              : t("暂无冲突记录")}
+            {versions
+              ? t(
+                  "最近 100 条同步译文，按文档、块、语言和解析版本区分，可复制内容。",
+                )
+              : state.history.length
+                ? t("最近 100 组冲突，可复制需要的内容后手动恢复。")
+                : t("暂无冲突记录")}
           </p>
           {state.history.map((c, i) => (
             <details key={i} className="min-w-0 break-all">
@@ -269,8 +304,8 @@ export function WebDAVSettings({ open }: { open: boolean }) {
               </summary>
               {(
                 [
-                  ["本机", c.local],
-                  ["远端", c.remote],
+                  [versions ? "原文" : "本机", c.local],
+                  [versions ? "译文" : "远端", c.remote],
                 ] as const
               ).map(([title, value]) => (
                 <div key={title} className="bg-muted mt-2 rounded p-2">

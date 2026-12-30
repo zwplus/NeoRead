@@ -1,4 +1,8 @@
 {
+  "同步译文与解析结果": "Sync translations and parsed documents",
+  "可选。包含已完成的译文、版面、OCR 和关联图片，可能显著增加云空间和流量。请在需要的设备上分别启用并保存。": "Optional. Completed translations, layout, OCR and images can use considerably more storage and bandwidth. Enable and save on each participating device.",
+  "查看译文版本": "View translation versions",
+  "最近 100 条同步译文，按文档、块、语言和解析版本区分，可复制内容。": "Up to 100 recent synced translations, grouped by document, block, language and layout revision. Select text to copy.",
   "已删除": "Deleted",
   "本地同步服务不可用": "The local sync service is unavailable.",
   "已保存，留空沿用": "Leave blank to keep the saved value",

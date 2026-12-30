@@ -61,7 +61,23 @@ it("shows the default address and masks credentials, saves before sync and rende
     expect(
       host.querySelector("[role=switch]")?.getAttribute("aria-checked"),
     ).toBe("false");
+    const results = host.querySelector<HTMLButtonElement>(
+      '[aria-label="同步译文与解析结果"]',
+    )!;
+    expect(results.getAttribute("aria-checked")).toBe("false");
+    // Base UI re-dispatches switch clicks as PointerEvents, absent in jsdom.
+    vi.stubGlobal("PointerEvent", MouseEvent);
+    try {
+      await act(async () => results.click());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(results.getAttribute("aria-checked")).toBe("true");
     await click("测试连接");
+    expect(invoke).toHaveBeenCalledWith(
+      "test",
+      expect.objectContaining({ results: true }),
+    );
     expect(host.querySelector("[role=alert]")?.textContent).toBe("连接失败");
     await click("保存设置");
     expect(button("立即同步").disabled).toBe(false);

@@ -22,6 +22,7 @@ import (
 type davStaged struct {
 	filename, destination, kind string
 	texts                       map[string]string
+	output                      *davPreparedOutput
 }
 
 func davVerifyFile(filename string, b davBlob) error {
@@ -87,7 +88,13 @@ func (s *Store) stageDAV(ctx context.Context, d *davClient, b *davDelta, dir str
 				return nil, davInvalid
 			}
 		}
-		if kind == "epub" {
+		if kind != "blob" && d.outputs != nil && d.outputs.Outputs.Values[hash+"/layout"] != "" {
+			entry.output, err = s.prepareDAVOutput(ctx, d, hash, kind, source, filepath.Join(dir, "cache", hash))
+			if err != nil {
+				return nil, err
+			}
+			entry.texts = entry.output.texts
+		} else if kind == "epub" {
 			_, texts, e := prepareEPUB(ctx, source, filepath.Join(dir, "cache", hash))
 			if e != nil {
 				return nil, davInvalid
@@ -191,6 +198,11 @@ func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *da
 					if err = davInsertFile(tx, id, info, file.texts, labels.Library); err != nil {
 						return err
 					}
+					if file.output != nil {
+						if err = file.output.apply(tx, id, labels.Library, true); err != nil {
+							return err
+						}
+					}
 					originals = append(originals, id)
 				} else {
 					var info davFile
@@ -219,7 +231,7 @@ func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *da
 				return err
 			}
 		}
-		if f.kind == "epub" && slices.Contains(originals, hash) {
+		if (f.kind == "epub" || f.output != nil) && slices.Contains(originals, hash) {
 			target := filepath.Join(s.Store.Root, "cache", hash)
 			if _, e := os.Lstat(target); errors.Is(e, os.ErrNotExist) {
 				if err = os.Rename(filepath.Join(dir, "cache", hash), target); err != nil {
@@ -227,7 +239,29 @@ func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *da
 				}
 			} else if e != nil {
 				return e
+			} else if f.output != nil {
+				// A prior process may have published files just before a failed commit.
+				// Never pair new rows with a stale or incomplete orphan directory.
+				var layout davLayout
+				if json.Unmarshal([]byte(d.outputs.Outputs.Values[hash+"/layout"]), &layout) != nil {
+					return davInvalid
+				}
+				for name, blob := range layout.Files {
+					if !filepath.IsLocal(filepath.FromSlash(name)) || davVerifyFile(filepath.Join(outputFolder(s.Store.Root, hash, f.kind), filepath.FromSlash(name)), blob) != nil {
+						return davChanged
+					}
+				}
 			}
+		}
+	}
+	if d.outputs != nil {
+		for _, id := range originals {
+			if staged[id].output != nil {
+				delete(d.outputs.Outputs.Before, id)
+			}
+		}
+		if err = d.outputs.save(tx, d.libraryScope()+"-results-v1"); err != nil {
+			return err
 		}
 	}
 	b.advance(st)

@@ -33,7 +33,10 @@ export interface paths {
                         password: string;
                         test?: boolean;
                         history?: boolean;
+                        versions?: boolean;
                         auto?: boolean;
+                        /** @default false */
+                        results?: boolean;
                     };
                 };
             };

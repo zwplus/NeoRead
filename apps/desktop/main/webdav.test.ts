@@ -55,6 +55,28 @@ it("starts offline, encrypts credentials and does not disclose them to another d
   await restored.run("clear");
   expect(await readdir(root)).toEqual([]);
 });
+it("does not expand a legacy profile without opt-in", async () => {
+  const call = vi.fn(async () => result);
+  const app = new WebDAVService(root, "library", vault, call);
+  await app.run("save", draft);
+  const path = join(root, (await readdir(root))[0]);
+  const previous = JSON.parse(vault.decryptString(await readFile(path)));
+  delete previous.results;
+  const { writeFile } = await import("node:fs/promises");
+  await writeFile(path, vault.encryptString(JSON.stringify(previous)));
+  const restored = new WebDAVService(root, "library", vault, call);
+  await restored.start();
+  expect((await restored.run("state")).results).toBe(false);
+  await restored.run("sync");
+  expect(call).toHaveBeenLastCalledWith(
+    expect.objectContaining({ results: false }),
+  );
+  await restored.run("save", { ...draft, results: true });
+  await restored.run("sync");
+  expect(call).toHaveBeenLastCalledWith(
+    expect.objectContaining({ results: true }),
+  );
+});
 it("does not persist when the OS vault is unavailable", async () => {
   const app = new WebDAVService(
     root,

@@ -17,7 +17,7 @@ type Vault = Pick<
   | "decryptString"
 >;
 type Endpoint = (
-  payload: Config & { test: boolean; history: boolean },
+  payload: Config & { test: boolean; history: boolean; versions: boolean },
 ) => Promise<{
   sent: number;
   received: number;
@@ -89,6 +89,7 @@ export class WebDAVService {
       address,
       directory,
       auto,
+      results: this.settings?.results === true,
       configured: !!this.settings,
       busy: this.busy,
       revision: this.revision,
@@ -137,6 +138,7 @@ export class WebDAVService {
       account,
       password,
       auto: input.auto,
+      results: input.results === true,
       device: same && account === old.account ? old.device : randomUUID(),
     };
   }
@@ -157,7 +159,8 @@ export class WebDAVService {
         action === "save" ||
         action === "test" ||
         action === "sync" ||
-        action === "history"
+        action === "history" ||
+        action === "versions"
       ) {
         const config =
           action === "test" || action === "save"
@@ -187,11 +190,14 @@ export class WebDAVService {
         } else {
           const r = await this.call({
             ...config,
+            results: config.results === true,
             test: action === "test",
             history: action === "history",
+            versions: action === "versions",
           });
           if (r.error) this.error = r.error;
-          else if (action === "history") history = r.history ?? [];
+          else if (action === "history" || action === "versions")
+            history = r.history ?? [];
           else if (action === "test") this.message = "连接成功，目录可访问";
           else {
             this.updated = Date.now();
