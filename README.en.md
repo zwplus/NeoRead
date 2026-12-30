@@ -41,6 +41,14 @@ Long-form books and shorter research literature are organized differently. NeoRe
 - **Metadata lookup, venue rankings, and relation graph**: imported literature automatically fills in authors, year, venue, DOI, arXiv ID, and abstract using a built-in conference full-name/abbreviation catalog, with optional easyScholar journal and conference rankings, file attachments, duplicate detection and merging, two-way related links, and an interactive relation graph.
 - **Web capture, migration, and citations**: import by identifier, URL, or title; capture PDFs, metadata, and offline web snapshots from Chrome or Edge with [NeoRead Connector (Chinese)](docs/neoread-connector.md); migrate existing collections in bulk from local [Zotero (Chinese)](docs/zotero-migration.md) or [EndNote (Chinese)](docs/endnote-migration.md); export GB/T 7714, APA, BibTeX, and RIS citations or insert references directly in Word and WPS via the [citation plugin (Chinese)](docs/word-plugin.md).
 
+### Editing notes in multiple windows
+
+A book or paper has one document note. The sidebar, expanded editor and inserted quotations share it. A clean note refreshes when you return to it and periodically while visible. Edits autosave after about five seconds and on blur. If saving fails, the window keeps your draft for retry.
+
+If another window or WebDAV changed the note, autosave pauses. Select **Compare versions** to see both Markdown texts. A conflicting save from the annotation sidebar or popover also opens this comparison. **Keep latest** discards the draft. **Use local draft** requires **Confirm overwrite**. **Keep both** appends the draft after a divider in the same note or annotation, preserving image paths and citation links. If the combined document note exceeds 100,000 characters, copy any text you need and shorten the draft.
+
+If the saved text changes again, review the new version before choosing. Closing the comparison leaves your draft in the editor. Resolve or copy unsaved drafts before reloading or forcing the window to close.
+
 | Articles | Article Detail |
 | --- | --- |
 | <img src="https://github.com/user-attachments/assets/c288d52f-eee1-4a8e-bf37-d7c8e49f2f9e" alt="Articles" /> | <img src="https://github.com/user-attachments/assets/553e7b02-bb16-48a3-8c7e-b0bcc17e6ddc" alt="Article Detail" /> |
