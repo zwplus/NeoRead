@@ -475,3 +475,40 @@ it("compares literal Markdown, confirms overwrites and shows a second conflict i
     "newer",
   );
 });
+
+it("refreshes a clean book note on focus and protects the sidebar draft after a second update", async () => {
+  const doc = paper({ id: "book-editor", library: "books" });
+  await act(async () =>
+    root.render(<PaperNote document={doc} annotations={[]} />),
+  );
+  const editor = () =>
+    document.querySelector<HTMLElement>(
+      '.cm-content[aria-label="编辑图书笔记"]',
+    );
+  await act(async () => {
+    await vi.waitFor(() => expect(editor()).not.toBeNull());
+  });
+  const refocus = async (body: string) => {
+    vi.mocked(api.documentNote).mockResolvedValueOnce({ body, revision: body });
+    await act(async () => window.dispatchEvent(new Event("focus")));
+  };
+  await refocus("short");
+  const book = getPaperNote(doc.id);
+  expect(book.getSnapshot().body).toBe("short");
+  await act(async () => book.edit("book draft"));
+  await refocus("sync");
+  expect(book.getSnapshot()).toMatchObject({
+    body: "book draft",
+    conflict: { body: "sync" },
+  });
+  expect(tabCloseWarning(doc.id)?.blocked).toBe(true);
+  await act(async () => button("对比冲突").click());
+  vi.mocked(api.documentNote).mockResolvedValueOnce({
+    body: "sync",
+    revision: "sync",
+  });
+  await act(async () => button("保留最新").click());
+  expect(book.getSnapshot()).toMatchObject({ body: "sync", status: "saved" });
+  expect(tabCloseWarning(doc.id)).toBeNull();
+  expect(api.saveDocumentNote).not.toHaveBeenCalled();
+});

@@ -67,5 +67,11 @@
   "合并后超过 100000 个字符，请先复制或精简草稿。": "The combined note exceeds 100,000 characters. Copy or shorten your draft first.",
   "笔记再次更改，请重新对比。": "The note changed again. Compare the versions before choosing.",
   "笔记保存失败，已在本窗口保留草稿。": "Couldn’t save the note. Your draft is still in this window.",
-  "保留最新会舍弃本机草稿，保留双份会将草稿追加到同一条批注末尾。": "Keep latest discards your draft. Keep both appends it to the same annotation."
+  "保留最新会舍弃本机草稿，保留双份会将草稿追加到同一条批注末尾。": "Keep latest discards your draft. Keep both appends it to the same annotation.",
+  "展开图书笔记": "Expand book note",
+  "编辑图书笔记": "Edit book note",
+  "图书笔记": "Book note",
+  "图书笔记正在保存，请保存完成后再关闭。": "Wait for the book note to finish saving before closing.",
+  "图书笔记中的图片仍在上传，关闭后可能丢失。": "Images in the book note are still uploading and may be lost if you close.",
+  "图书笔记还有未保存的修改，关闭后可能丢失。": "The book note has unsaved changes that may be lost if you close."
 }

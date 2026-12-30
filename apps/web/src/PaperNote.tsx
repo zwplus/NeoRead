@@ -59,6 +59,8 @@ export function PaperNote({
   active?: boolean;
 }) {
   const documentId = doc.id;
+  const isBook = doc.library === "books";
+  const expandLabel = isBook ? t("展开图书笔记") : t("展开论文笔记");
   const navigation = useDocumentNavigation(documentId).state;
   const citations = useMemo(
     () =>
@@ -107,22 +109,33 @@ export function PaperNote({
         note.getSnapshot().status === "saving"
           ? {
               blocked: true,
-              message: t("论文笔记正在保存，请保存完成后再关闭。"),
+              message: isBook
+                ? t("图书笔记正在保存，请保存完成后再关闭。")
+                : t("论文笔记正在保存，请保存完成后再关闭。"),
             }
           : note.getSnapshot().conflict
             ? { blocked: true, message: t("请先处理笔记冲突") }
             : uploads.current
-              ? { message: t("论文笔记中的图片仍在上传，关闭后可能丢失。") }
+              ? {
+                  message: isBook
+                    ? t("图书笔记中的图片仍在上传，关闭后可能丢失。")
+                    : t("论文笔记中的图片仍在上传，关闭后可能丢失。"),
+                }
               : note.hasPending()
-                ? { message: t("论文笔记还有未保存的修改，关闭后可能丢失。") }
+                ? {
+                    message: isBook
+                      ? t("图书笔记还有未保存的修改，关闭后可能丢失。")
+                      : t("论文笔记还有未保存的修改，关闭后可能丢失。"),
+                  }
                 : null,
       ),
-    [documentId, note],
+    [documentId, note, isBook],
   );
   const save = () => void note.flush().catch(() => {});
   // Expanding or collapsing swaps editors; an upload outlives the one it began in.
   const imageProps = {
     documentId,
+    ariaLabel: isBook ? t("编辑图书笔记") : t("编辑论文笔记"),
     onUploadingChange: (uploading: boolean) => {
       uploads.current += uploading ? 1 : -1;
     },
@@ -224,7 +237,7 @@ export function PaperNote({
                       ref={expandButton}
                       variant="ghost"
                       size="icon-xs"
-                      aria-label={t("展开论文笔记")}
+                      aria-label={expandLabel}
                       title={t("展开编辑")}
                     />
                   }
@@ -248,7 +261,7 @@ export function PaperNote({
       </div>
       <DialogContent className="paper-note-dialog" finalFocus={expandButton}>
         <DialogHeader>
-          <DialogTitle>{t("论文笔记")}</DialogTitle>
+          <DialogTitle>{isBook ? t("图书笔记") : t("论文笔记")}</DialogTitle>
         </DialogHeader>
         {expanded && active && (
           <NoteEditor
