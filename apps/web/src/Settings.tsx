@@ -5,7 +5,7 @@ import { useLocalQuota, type LocalQuota } from "./useLocalQuota";
 import { Switch } from "@neoread/ui/components/switch";
 import { PaperServiceSettings } from "./papers/PaperServiceSettings";
 import { AutoTranslationSettings } from "./papers/AutoTranslationSettings";
-import { TranslationPromptSettings } from "./TranslationPromptSettings";
+import { PromptSettings } from "./PromptSettings";
 import { CustomPromptSettings } from "./CustomPromptSettings";
 import { WebSearchSettings } from "./WebSearchSettings";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -1374,8 +1374,24 @@ export function Settings({
               <CommandLineSettings open={open} />
             </div>
             {config && (
+              <div id="settings-chat-system-prompt" data-settings-block>
+                <PromptSettings
+                  kind="chat"
+                  value={
+                    config.chatSystemPrompt ?? config.defaultChatSystemPrompt ?? ""
+                  }
+                  defaultValue={config.defaultChatSystemPrompt}
+                  disabled={saving || aiModelSaving || testing.size > 0}
+                  onSave={(chatSystemPrompt) =>
+                    saveConfig((latest) => ({ ...latest, chatSystemPrompt }), false)
+                  }
+                />
+              </div>
+            )}
+            {config && (
               <div id="settings-translation-prompt" data-settings-block>
-                <TranslationPromptSettings
+                <PromptSettings
+                  kind="translation"
                   value={config.translationPrompt ?? ""}
                   disabled={saving || aiModelSaving || testing.size > 0}
                   onSave={(translationPrompt) =>

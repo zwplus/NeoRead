@@ -78,6 +78,9 @@ func TestAgentCLIAPI(t *testing.T) {
 				if !bytes.Contains(raw, []byte("read the test")) || bytes.Contains(raw, []byte("\"bash\"")) || bytes.Contains(raw, []byte("\"library_import\"")) || !bytes.Contains(raw, []byte(`"read"`)) {
 					t.Error("wrong prompt or permission")
 				}
+				if bytes.Count(raw, []byte("只回答用户明确提出的问题")) != 1 {
+					t.Error("isolated Agent must receive the default preference once")
+				}
 				w.Header().Set("Content-Type", "text/event-stream")
 				fmt.Fprint(w, translationWire(protocol, "completed"))
 			}))

@@ -94,6 +94,14 @@ export const settingsDestinations: SettingsDestination[] = [
     keywords: "cli command line 终端 neoread 命令",
   },
   {
+    id: "settings-chat-system-prompt",
+    tab: "agent",
+    get title() {
+      return t("全局系统提示词");
+    },
+    keywords: "global system prompt chat 自定义 对话偏好",
+  },
+  {
     id: "settings-translation-prompt",
     tab: "agent",
     get title() {

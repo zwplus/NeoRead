@@ -1110,6 +1110,9 @@ export interface AIConfig {
   efforts?: Record<string, Record<string, ReasoningEffort>>;
   translationModels?: Record<string, string>;
   translationEfforts?: Record<string, Record<string, ReasoningEffort>>;
+  /** Global chat preference. An empty string restores the built-in default. */
+  chatSystemPrompt?: string;
+  readonly defaultChatSystemPrompt?: string;
   /** Translation style and terminology preferences. Empty uses the default. */
   translationPrompt?: string;
   /** Image-input model of the "api" agent; other agents use their chat model. */

@@ -107,6 +107,7 @@ func (s *Server) streamChat(ctx context.Context, cancel context.CancelFunc, w ht
 	var finalErr error
 	out := &chatStreamWriter{w: w, cancel: cancel}
 	if in.Chat != nil {
+		in.Chat.systemPreference = config.ChatSystemPrompt
 		in.Chat.toolEvent = func(v ToolActivity) error { return out.send("tool", v) }
 		defer func() {
 			status := "failed"

@@ -232,6 +232,44 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+it("saves and restores the global prompt independently of translation", async () => {
+  config = { ...config, defaultChatSystemPrompt: "默认偏好", translationPrompt: "翻译偏好" };
+  await act(async () => root.render(<Settings open onOpenChange={() => {}} />));
+  const section = host.querySelector("#settings-chat-system-prompt")!;
+  expect(section.querySelector("h3")?.textContent).toBe("全局系统提示词");
+  const chat = section.querySelector("textarea")!;
+  const [reset, submit] = section.querySelectorAll("button");
+  expect(chat.value).toBe("默认偏好");
+  expect(chat.maxLength).toBe(6000);
+  expect(reset.disabled).toBe(true);
+  expect(submit.disabled).toBe(true);
+  const change = async (text: string) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )!.set!.call(chat, text);
+      chat.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await change("  ");
+  expect(submit.disabled).toBe(true);
+  await change(" 新偏好 ");
+  await act(async () => submit.click());
+  expect(config.chatSystemPrompt).toBe("新偏好");
+  expect(chat.value).toBe("新偏好");
+  vi.mocked(api.saveAIConfig).mockRejectedValueOnce(new Error("save failed"));
+  await act(async () => reset.click());
+  expect(chat.value).toBe("新偏好");
+  vi.mocked(api.saveAIConfig).mockImplementationOnce(async (next) => {
+    expect(next.chatSystemPrompt).toBe("");
+    config = { ...next, chatSystemPrompt: undefined };
+    return config;
+  });
+  await act(async () => reset.click());
+  expect(chat.value).toBe("默认偏好");
+  expect(config.translationPrompt).toBe("翻译偏好");
+});
+
 it("opens the requested settings destination while the dialog is open", async () => {
   const scrolled = vi.fn();
   Element.prototype.scrollIntoView = scrolled;

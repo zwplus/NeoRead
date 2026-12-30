@@ -109,6 +109,8 @@ func TestWorkbenchSessionSidebarMetadata(t *testing.T) {
 func TestWorkbenchChatSessionsShareManagedRuntime(t *testing.T) {
 	piTestRuntime(t)
 	s, _ := prepareConversationFixture(t)
+	defer s.Close()
+	preference := "WORKBENCH-PREFERENCE"
 	var calls, probes atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
@@ -137,6 +139,9 @@ func TestWorkbenchChatSessionsShareManagedRuntime(t *testing.T) {
 		if strings.Contains(string(raw), `"name":"web_search"`) || strings.Contains(string(raw), `"name":"web_fetch"`) {
 			t.Error("web tools were offered while web search was disabled")
 		}
+		if strings.Count(string(raw), preference) != 1 {
+			t.Error("workbench preferences must appear once per model request")
+		}
 		switch calls.Add(1) {
 		case 1:
 			if !strings.Contains(string(raw), `"library_status"`) || !strings.Contains(string(raw), `"read_passage"`) {
@@ -160,6 +165,7 @@ func TestWorkbenchChatSessionsShareManagedRuntime(t *testing.T) {
 	defer upstream.Close()
 	configureDocumentAPI(t, s, upstream.URL)
 	config := s.aiConfig()
+	config.ChatSystemPrompt = &preference
 	capability := config.Capabilities["api:test"]
 	capability.Tools = ""
 	capability.ToolSchemaVersion = ""

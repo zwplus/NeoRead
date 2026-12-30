@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { TranslationPromptSettings } from "./TranslationPromptSettings";
+import { PromptSettings } from "./PromptSettings";
 
 it("keeps a failed reset editable and applies successful saved preferences", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -12,7 +12,8 @@ it("keeps a failed reset editable and applies successful saved preferences", asy
   try {
     await act(async () =>
       root.render(
-        <TranslationPromptSettings
+        <PromptSettings
+          kind="translation"
           value="保留术语"
           disabled={false}
           onSave={save}
@@ -31,7 +32,8 @@ it("keeps a failed reset editable and applies successful saved preferences", asy
     expect(host.querySelector("textarea")?.value).toBe("");
     await act(async () =>
       root.render(
-        <TranslationPromptSettings
+        <PromptSettings
+          kind="translation"
           value="自然中文"
           disabled={true}
           onSave={save}

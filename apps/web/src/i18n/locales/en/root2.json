@@ -280,6 +280,8 @@
   "已开始下载译文 Markdown": "Started downloading translation Markdown",
   "译文导出失败，请重试": "Couldn't export translation. Try again.",
   "任务模型": "Task models",
+  "全局系统提示词": "Global system prompt",
+  "适用于工作台和阅读器的所有对话，保存后从下一轮生效。自定义内容替换默认偏好，保留内置规则，不影响翻译。": "Applies to all workbench and reader chats starting with the next turn. Your text replaces the default preference. Built-in rules and translation settings stay in effect.",
   "翻译提示词": "Translation prompt",
   "外观": "Appearance",
   "书库_settings": "Library",

@@ -32,6 +32,7 @@ type chatEntry struct {
 
 // Private request metadata: never accepted from HTTP clients or documents.
 type chatInput struct {
+	systemPreference       *string
 	piInvalidateCheckpoint func()
 	piRunID                string
 	piResume               *piCheckpoint

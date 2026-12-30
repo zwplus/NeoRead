@@ -10551,6 +10551,18 @@
                       "description": "Translation model by provider. Empty uses the provider's fast-tier recommendation.",
                       "additionalProperties": { "type": "string" },
                     },
+                  "chatSystemPrompt":
+                    {
+                      "type": "string",
+                      "maxLength": 6000,
+                      "description": "Global chat preference added to built-in system rules. Empty resets to the default. Omission preserves the saved override.",
+                    },
+                  "defaultChatSystemPrompt":
+                    {
+                      "type": "string",
+                      "readOnly": true,
+                      "description": "Built-in chat preference used when chatSystemPrompt is absent.",
+                    },
                   "translationPrompt":
                     {
                       "type": "string",

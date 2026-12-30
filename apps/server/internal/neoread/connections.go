@@ -47,11 +47,13 @@ type Capability struct {
 	Fingerprint         string `json:"-"`
 }
 type AIConfig struct {
-	piConnections map[string]APIConnection
-	WebSearch     *WebSearchConfig             `json:"webSearch,omitempty"`
-	Primary       string                       `json:"primary"`
-	Models        map[string]string            `json:"models"`
-	Efforts       map[string]map[string]string `json:"efforts,omitempty"`
+	piConnections           map[string]APIConnection
+	WebSearch               *WebSearchConfig             `json:"webSearch,omitempty"`
+	Primary                 string                       `json:"primary"`
+	Models                  map[string]string            `json:"models"`
+	Efforts                 map[string]map[string]string `json:"efforts,omitempty"`
+	ChatSystemPrompt        *string                      `json:"chatSystemPrompt,omitempty"`
+	DefaultChatSystemPrompt string                       `json:"defaultChatSystemPrompt,omitempty"`
 	// Translation choices are independent of chat. An empty model means
 	// NeoRead picks the fast tier from the live catalog.
 	TranslationModels  map[string]string            `json:"translationModels,omitempty"`
@@ -246,6 +248,7 @@ func capable(c AIConfig, p string, vision bool) bool {
 	return v.Fingerprint == configPrint(c, p) && v.Text && (!vision || v.Vision)
 }
 func publicConfig(c AIConfig) AIConfig {
+	c.DefaultChatSystemPrompt = defaultChatSystemPrompt
 	capabilities := make(map[string]Capability, len(c.Capabilities))
 	for provider, capability := range c.Capabilities {
 		if _, retired := retiredAPIProviders[provider]; retired || provider == retiredKimiCodeKey {
@@ -344,6 +347,7 @@ func (s *Server) putAIConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := body.AIConfig
+	c.DefaultChatSystemPrompt = "" // Response-only, even when clients round-trip the config.
 	if body.WebSearch != nil {
 		c.WebSearch = &body.WebSearch.WebSearchConfig
 	}
@@ -384,6 +388,19 @@ func (s *Server) putAIConfig(w http.ResponseWriter, r *http.Request) {
 		s.diagnosticEvent(slog.LevelWarn, "web.search.config_rejected", "requestId", requestID(r.Context()), "reason", "invalid_config")
 		fail(w, 400, err.Error())
 		return
+	}
+	if c.ChatSystemPrompt == nil {
+		c.ChatSystemPrompt = old.ChatSystemPrompt
+	} else {
+		value := strings.TrimSpace(*c.ChatSystemPrompt)
+		if utf8.RuneCountInString(value) > 6000 {
+			fail(w, 400, "全局系统提示词不能超过 6000 个字符")
+			return
+		}
+		c.ChatSystemPrompt = nil
+		if value != "" && value != defaultChatSystemPrompt {
+			c.ChatSystemPrompt = &value
+		}
 	}
 	if c.TranslationPrompt == nil {
 		c.TranslationPrompt = old.TranslationPrompt

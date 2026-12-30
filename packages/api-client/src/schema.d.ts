@@ -8812,6 +8812,10 @@ export interface components {
             translationModels?: {
                 [key: string]: string;
             };
+            /** @description Global chat preference added to built-in system rules. Empty resets to the default. Omission preserves the saved override. */
+            chatSystemPrompt?: string;
+            /** @description Built-in chat preference used when chatSystemPrompt is absent. */
+            readonly defaultChatSystemPrompt?: string;
             /** @description Translation style and terminology preferences. Empty resets to default; omission preserves the saved value. Does not replace source-alignment or output-format rules. */
             translationPrompt?: string;
             /** @description Translation effort by provider and model ID. Defaults to medium. */
