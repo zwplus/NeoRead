@@ -1,4 +1,5 @@
 import { CustomPrompts } from "./chat/CustomPrompts";
+import { useAnnotationNoteSave } from "./useAnnotationNoteSave";
 import { useAnnotationUpdates } from "./useAnnotationUpdates";
 import { prepareEPUBImage } from "./readers/epub-image-raster";
 import { clearSentText, sendChatInstruction, startChatTurn } from "./chat/send-turn";
@@ -467,6 +468,16 @@ export function Workspace({
   const [editingAnnotation, setEditingAnnotation] = useState<Annotation | null>(
     null,
   );
+  const annotationNotes = useAnnotationNoteSave(doc.id);
+  useEffect(() => {
+    if (!editingAnnotation || noteSaving || note !== editingAnnotation.note)
+      return;
+    const current = annotations.find((a) => a.id === editingAnnotation.id);
+    if (current && current.note !== editingAnnotation.note) {
+      setEditingAnnotation(current);
+      setNote(current.note);
+    }
+  }, [annotations, editingAnnotation, note, noteSaving]);
   const [noteSelection, setNoteSelection] = useState<ReaderSelection | null>(
     null,
   );
@@ -845,11 +856,7 @@ export function Workspace({
           : prepared;
       const a =
         written && editingAnnotation
-          ? await api.updateAnnotationNote(
-              doc.id,
-              editingAnnotation.id,
-              noteText,
-            )
+          ? await annotationNotes.save(editingAnnotation, noteText)
           : await saveAnnotationParts(
               kind === "bookmark"
                 ? { text: "", location: target }
@@ -872,6 +879,7 @@ export function Workspace({
                 else setSelection(pending);
               },
             );
+      if (!a) return;
       if (written && editingAnnotation)
         setAnnotations((items) => applySavedAnnotation(items, a));
       if (marked) return a;
@@ -1148,12 +1156,10 @@ export function Workspace({
     addQuoteItem(annotationQuote(annotation), true);
     requestAnimationFrame(() => composeInput.current?.focus());
   };
-  const saveAnnotationText = async (
-    annotation: Annotation,
-    patch: { note: string; tags: string[] },
-  ) => {
+  const saveAnnotationText = async (annotation: Annotation, text: string) => {
     try {
-      const saved = await api.updateAnnotation(doc.id, annotation.id, patch);
+      const saved = await annotationNotes.save(annotation, text);
+      if (!saved) return false;
       setAnnotations((items) => applySavedAnnotation(items, saved));
       return true;
     } catch (e) {
@@ -2520,6 +2526,7 @@ export function Workspace({
         }
         onClose={() => setTranslationSelection(null)}
       />
+      {active && annotationNotes.dialog}
       <AnnotationHoverCard
         target={active && !selection && !noteOpen ? hoveredAnnotation : null}
         opened={active && !selection && !noteOpen ? annotationTarget : null}

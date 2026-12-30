@@ -22,9 +22,10 @@ it("saves an annotation note without crypto.randomUUID", async () => {
   const { api, configureAPI } = await import("./index");
   configureAPI("test");
   await expect(
-    api.updateAnnotationNote("doc", "a", "note"),
+    api.updateAnnotationNote("doc", "a", "note", "original"),
   ).resolves.toMatchObject({ id: "a" });
   const [path, init] = fetch.mock.calls[0];
+  expect(JSON.parse(init.body)).toEqual({ note: "note", baseNote: "original" });
   expect(path).toBe("/api/documents/doc/annotations/a");
   expect(init.headers["X-NeoRead-Undo-Session"]).toMatch(
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,

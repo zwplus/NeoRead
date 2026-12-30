@@ -25,13 +25,14 @@ func TestEditAnnotationNote(t *testing.T) {
 	}
 	path := "/api/documents/" + doc.ID + "/annotations/" + a.ID
 	for _, note := range []string{"Initial note", "Edited note", ""} {
-		body, _ := json.Marshal(map[string]string{"note": note})
+		body, _ := json.Marshal(map[string]string{"note": note, "baseNote": saved.Note})
 		w := request(t, s, "PATCH", path, strings.NewReader(string(body)))
 		if w.Code != 200 {
 			t.Fatalf("edit: %d %s", w.Code, w.Body.String())
 		}
 		var updated Annotation
 		json.Unmarshal(w.Body.Bytes(), &updated)
+		saved.Note = updated.Note
 		if updated.Note != note || updated.ID != saved.ID || updated.Kind != saved.Kind || updated.Quote != saved.Quote || string(updated.Location) != string(saved.Location) || updated.CreatedAt != saved.CreatedAt {
 			t.Fatalf("edit changed annotation identity: %+v", updated)
 		}
@@ -92,4 +93,46 @@ func TestTagAnnotations(t *testing.T) {
 	if !strings.Contains(list.Body.String(), `"note":"n"`) {
 		t.Fatal(list.Body.String())
 	}
+}
+
+func TestAnnotationNoteConflictKeepsLinks(t *testing.T) {
+	s := testServer(t)
+	doc := attachmentPaper(t, s, 1)
+	a := pdfUnderline("note", []annotationRect{{0.1, 0.2, 0.2, 0.02}}, "passage")
+	a.DocumentID = doc.ID
+	a.Note = "start"
+	a.Tags = []string{"method"}
+	saved, err := s.Store.saveAnnotation(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/documents/" + doc.ID + "/annotations/" + saved.ID
+	patch := func(base, note string, status int) string {
+		t.Helper()
+		w := request(t, s, "PATCH", path, strings.NewReader(jsonText(map[string]string{"baseNote": base, "note": note})))
+		if w.Code != status {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+		if status == 409 {
+			var result struct{ Current documentNote }
+			if json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Current.Revision != noteRevision(result.Current.Body) {
+				t.Fatal(w.Body.String())
+			}
+			return result.Current.Body
+		}
+		var got Annotation
+		if json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Note != note || got.ID != saved.ID || got.DocumentID != doc.ID || got.Quote != saved.Quote || string(got.Location) != string(saved.Location) || len(got.Tags) != 1 || got.Tags[0] != "method" {
+			t.Fatal(w.Body.String())
+		}
+		return got.Note
+	}
+	first := patch("start", "first", 200)
+	if patch("start", "other", 409) != first {
+		t.Fatal("stale write")
+	}
+	second := patch(first, "second", 200)
+	if patch(first, "other", 409) != second {
+		t.Fatal("stale choice")
+	}
+	patch(second, "second\n\n---\n\nother", 200)
 }

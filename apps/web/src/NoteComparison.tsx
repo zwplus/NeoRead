@@ -18,27 +18,42 @@ export function NoteComparison({
   busy,
   error,
   onChoose,
+  onDismiss,
 }: {
   latest: string;
   draft: string;
   busy: boolean;
   error: string;
   onChoose: (choice: NoteChoice) => void;
+  onDismiss?: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
-  const tooLong = [...combineNotes(latest, draft)].length > 100000;
+  const tooLong =
+    !onDismiss && [...combineNotes(latest, draft)].length > 100000;
   return (
-    <Dialog onOpenChange={() => setConfirm(false)}>
-      <DialogTrigger render={<Button variant="outline" size="xs" />}>
-        {t("对比冲突")}
-      </DialogTrigger>
+    <Dialog
+      open={onDismiss ? true : undefined}
+      onOpenChange={(open) => {
+        setConfirm(false);
+        if (!open && !busy) onDismiss?.();
+      }}
+    >
+      {!onDismiss && (
+        <DialogTrigger render={<Button variant="outline" size="xs" />}>
+          {t("对比冲突")}
+        </DialogTrigger>
+      )}
       <DialogContent className="max-h-[90dvh] overflow-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{t("笔记冲突")}</DialogTitle>
           <DialogDescription>
-            {t(
-              "自动保存已暂停。保留最新会舍弃本机草稿，保留双份会将草稿追加到同一笔记末尾。",
-            )}
+            {onDismiss
+              ? t(
+                  "保留最新会舍弃本机草稿，保留双份会将草稿追加到同一条批注末尾。",
+                )
+              : t(
+                  "自动保存已暂停。保留最新会舍弃本机草稿，保留双份会将草稿追加到同一笔记末尾。",
+                )}
           </DialogDescription>
         </DialogHeader>
         <div className="grid min-w-0 gap-3 sm:grid-cols-2">

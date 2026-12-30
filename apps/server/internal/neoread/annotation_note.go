@@ -18,6 +18,7 @@ var colorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func (s *Server) updateAnnotationNote(w http.ResponseWriter, r *http.Request) {
 	var patch struct {
+		BaseNote string          `json:"baseNote"`
 		Note     *string         `json:"note"`
 		AnswerID *string         `json:"answerId"`
 		Resolved *bool           `json:"resolved"`
@@ -75,11 +76,33 @@ func (s *Server) updateAnnotationNote(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// recordAnnotation holds annotationMu, so reading the note here and the
-	// update below cannot interleave with another window's append.
+	tx, err := s.Store.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, 500, "笔记保存失败")
+		return
+	}
+	defer tx.Rollback()
+	// Both note editors send the text they started from. Compare only the
+	// note, so moving a card or recoloring a highlight never blocks an edit.
+	if patch.Note != nil {
+		var current string
+		err = tx.QueryRow("SELECT COALESCE(json_extract(body,'$.note'),'') FROM annotations WHERE id=? AND document_id=?", r.PathValue("annotation"), documentID).Scan(&current)
+		if errors.Is(err, sql.ErrNoRows) {
+			fail(w, 404, "标注不存在，请重新选择原文")
+			return
+		}
+		if err != nil {
+			fail(w, 500, "无法读取批注")
+			return
+		}
+		if current != patch.BaseNote && current != *patch.Note {
+			noteConflict(w, documentNote{Body: current, Revision: noteRevision(current)})
+			return
+		}
+	}
 	var answerIDs *string
 	if patch.AppendAnswer != nil {
-		note, ids, current, status, message := s.appendAnswerNote(documentID, r.PathValue("annotation"), *patch.AppendAnswer)
+		note, ids, current, status, message := appendAnswerNote(tx, documentID, r.PathValue("annotation"), *patch.AppendAnswer)
 		switch {
 		case status != 0:
 			fail(w, status, message)
@@ -96,12 +119,6 @@ func (s *Server) updateAnnotationNote(w http.ResponseWriter, r *http.Request) {
 	// Update only the given fields in one statement. Concurrent underline merges
 	// cannot be overwritten by a stale copy of the original location or quote.
 	var body string
-	tx, err := s.Store.DB.BeginTx(r.Context(), nil)
-	if err != nil {
-		fail(w, 500, "笔记保存失败")
-		return
-	}
-	defer tx.Rollback()
 	if fields {
 		err = tx.QueryRow(`UPDATE annotations SET body=json_set(body,
   '$.note',COALESCE(?,json_extract(body,'$.note')),
@@ -139,19 +156,19 @@ type appendedAnswer struct {
 // appendAnswerNote returns the note with the answer appended and the updated
 // answer list, or the current body when this answer was already appended.
 // A non-zero status is the HTTP error to return with message.
-func (s *Server) appendAnswerNote(documentID, annotationID string, answer appendedAnswer) (note, ids, current string, status int, message string) {
+func appendAnswerNote(tx *sql.Tx, documentID, annotationID string, answer appendedAnswer) (note, ids, current string, status int, message string) {
 	text := strings.TrimSpace(answer.Text)
 	if answer.ID == "" || text == "" {
 		return "", "", "", 400, "缺少回答内容"
 	}
 	var exists int
-	if err := s.Store.DB.QueryRow("SELECT count(*) FROM messages WHERE id=? AND document_id=? AND json_extract(body,'$.role')='assistant'", answer.ID, documentID).Scan(&exists); err != nil {
+	if err := tx.QueryRow("SELECT count(*) FROM messages WHERE id=? AND document_id=? AND json_extract(body,'$.role')='assistant'", answer.ID, documentID).Scan(&exists); err != nil {
 		return "", "", "", 500, "无法读取回答"
 	} else if exists == 0 {
 		return "", "", "", 400, "回答不存在"
 	}
 	var body string
-	if err := s.Store.DB.QueryRow("SELECT body FROM annotations WHERE id=? AND document_id=?", annotationID, documentID).Scan(&body); errors.Is(err, sql.ErrNoRows) {
+	if err := tx.QueryRow("SELECT body FROM annotations WHERE id=? AND document_id=?", annotationID, documentID).Scan(&body); errors.Is(err, sql.ErrNoRows) {
 		return "", "", "", 404, "标注不存在，请重新选择原文"
 	} else if err != nil {
 		return "", "", "", 500, "无法读取批注"
@@ -253,7 +270,7 @@ func (s *Server) saveDocumentNote(w http.ResponseWriter, r *http.Request) {
 	}
 	// Older clients may only initialize an unset note.
 	if input.BaseRevision != current.Revision && !(input.BaseRevision == "" && errors.Is(err, sql.ErrNoRows)) {
-		respond(w, 409, map[string]any{"code": "note_conflict", "error": "笔记已更改", "current": current})
+		noteConflict(w, current)
 		return
 	}
 	note := documentNote{Body: *input.Body, UpdatedAt: now(), Revision: noteRevision(*input.Body)}
@@ -265,4 +282,8 @@ func (s *Server) saveDocumentNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respond(w, 200, note)
+}
+
+func noteConflict(w http.ResponseWriter, current documentNote) {
+	respond(w, 409, map[string]any{"code": "note_conflict", "error": "笔记已更改", "current": current})
 }

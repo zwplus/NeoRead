@@ -2338,6 +2338,8 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @description Exact original text for note replacement. Defaults to empty. Other annotation fields remain independent. */
+                        baseNote?: string;
                         note?: string;
                         /** @description Message ID of this document; empty clears */
                         answerId?: string;
@@ -2365,6 +2367,20 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Annotation"];
+                    };
+                };
+                /** @description Base changed. Compare the current note before retrying. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {unknown} */
+                            code: "note_conflict";
+                            error: string;
+                            current: components["schemas"]["DocumentNote"];
+                        };
                     };
                 };
                 /** @description Error */

@@ -907,18 +907,24 @@ export const api = {
         body: JSON.stringify(annotation),
       },
     ),
-  updateAnnotationNote: (id: string, annotation: string, note: string) =>
+  updateAnnotationNote: (
+    id: string,
+    annotation: string,
+    note: string,
+    baseNote: string,
+  ) =>
     annotationRequest<Annotation>(
       `/api/documents/${id}/annotations/${annotation}`,
       {
         method: "PATCH",
-        body: JSON.stringify({ note }),
+        body: JSON.stringify({ note, baseNote }),
       },
     ),
   updateAnnotation: (
     id: string,
     annotation: string,
     patch: {
+      baseNote?: string;
       note?: string;
       answerId?: string;
       /** Appends a chat answer to the note once; not with note or answerId. */

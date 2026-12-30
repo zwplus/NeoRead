@@ -50,7 +50,7 @@ func TestQuestionAnnotationsTrackAnswers(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 	// A note edit keeps the resolved flag as a JSON boolean.
-	w = request(t, s, "PATCH", path, strings.NewReader(`{"note":"Edited"}`))
+	w = request(t, s, "PATCH", path, strings.NewReader(`{"baseNote":"Why does this hold?","note":"Edited"}`))
 	if err := json.Unmarshal(w.Body.Bytes(), &q); err != nil || !q.Resolved || q.Note != "Edited" {
 		t.Fatalf("note edit: %+v %v %s", q, err, w.Body.String())
 	}
@@ -237,7 +237,7 @@ func TestChatAnswerAppendsToAnnotationOnce(t *testing.T) {
 		t.Fatalf("note: %d %+v", code, a)
 	}
 	// An edit saved over the appended text frees the answer to be appended again.
-	if w := request(t, s, "PATCH", "/api/documents/"+d.ID+"/annotations/"+note.ID, strings.NewReader(`{"note":"Rewritten."}`)); w.Code != 200 {
+	if w := request(t, s, "PATCH", "/api/documents/"+d.ID+"/annotations/"+note.ID, strings.NewReader(`{"baseNote":"My thought.\n\n**Q**: Why?\n\n**A**: later","note":"Rewritten."}`)); w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
 	if code, a := appendAnswer("session", note.ID, "later"); code != 200 || a.Note != "Rewritten.\n\n**Q**: Why?\n\n**A**: later" || !slices.Equal(a.AnswerIDs, []string{"later"}) {

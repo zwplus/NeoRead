@@ -2436,6 +2436,7 @@
                               "required": [],
                               "properties":
                                 {
+                                  "baseNote": { "type": "string", "description": "Exact original text for note replacement. Defaults to empty. Other annotation fields remain independent." },
                                   "note": { "type": "string" },
                                   "answerId":
                                     {
@@ -2492,6 +2493,27 @@
                             {
                               "schema":
                                 { "$ref": "#/components/schemas/Annotation" },
+                            },
+                        },
+                    },
+                  "409":
+                    {
+                      "description": "Base changed. Compare the current note before retrying.",
+                      "content":
+                        {
+                          "application/json":
+                            {
+                              "schema":
+                                {
+                                  "type": "object",
+                                  "required": ["code", "error", "current"],
+                                  "properties":
+                                    {
+                                      "code": { "enum": ["note_conflict"] },
+                                      "error": { "type": "string" },
+                                      "current": { "$ref": "#/components/schemas/DocumentNote" },
+                                    },
+                                },
                             },
                         },
                     },
