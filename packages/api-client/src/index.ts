@@ -159,6 +159,12 @@ export class RequestError extends Error {
     super(message);
   }
 }
+export type DocumentNote = components["schemas"]["DocumentNote"];
+export class NoteConflictError extends RequestError {
+  constructor(readonly current: DocumentNote) {
+    super("笔记已更改", "note_conflict", undefined, 409);
+  }
+}
 /** A provider login rejection; the upstream response is kept separate from the user message. */
 export class PiLoginError extends RequestError {
   constructor(
@@ -189,6 +195,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
+    if (response.status === 409 && data.code === "note_conflict" && data.current)
+      throw new NoteConflictError(data.current);
     throw new RequestError(
       data.error || `请求失败 (${response.status})`,
       data.code,
@@ -201,13 +209,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 // Fetch keepalive has a shared 64 KiB in-flight body budget. Leave headroom,
 // and retain ordinary saving for large notes / concurrent requests.
 let noteKeepaliveBytes = 0;
-async function saveDocumentNote(id: string, body: string) {
-  const payload = JSON.stringify({ body });
+async function saveDocumentNote(id: string, body: string, baseRevision: string) {
+  const payload = JSON.stringify({ body, baseRevision });
   const bytes = new TextEncoder().encode(payload).byteLength;
   const keepalive = noteKeepaliveBytes + bytes <= 60 * 1024;
   if (keepalive) noteKeepaliveBytes += bytes;
   try {
-    return await request<{ body: string; updatedAt?: string }>(
+    return await request<DocumentNote>(
       `/api/documents/${encodeURIComponent(id)}/note`,
       { method: "PUT", body: payload, keepalive },
     );
@@ -946,7 +954,7 @@ export const api = {
       },
     ),
   documentNote: (id: string) =>
-    request<{ body: string; updatedAt?: string }>(
+    request<DocumentNote>(
       `/api/documents/${encodeURIComponent(id)}/note`,
     ),
   saveDocumentNote,

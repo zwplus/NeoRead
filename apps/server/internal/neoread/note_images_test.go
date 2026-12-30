@@ -64,7 +64,11 @@ func requireTestNoteImage(t *testing.T, s *Server, path string, data []byte, med
 
 func putNoteImageMarkdown(t *testing.T, s *Server, doc, body string) {
 	t.Helper()
-	w := request(t, s, "PUT", "/api/documents/"+doc+"/note", strings.NewReader(jsonText(documentNote{Body: body})))
+	current, err := s.Store.readDocumentNote(t.Context(), doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := request(t, s, "PUT", "/api/documents/"+doc+"/note", strings.NewReader(jsonText(map[string]string{"body": body, "baseRevision": current.Revision})))
 	if w.Code != 200 {
 		t.Fatalf("save note: %d %s", w.Code, w.Body.String())
 	}

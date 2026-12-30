@@ -2,7 +2,7 @@
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { api } from "@neoread/api";
+import { api, NoteConflictError } from "@neoread/api";
 import { tabCloseWarning } from "./document-tab-guards";
 import type { Annotation } from "@neoread/core";
 import { EditorView } from "@codemirror/view";
@@ -15,11 +15,17 @@ import {
   flushPaperNote,
   flushPaperNotes,
 } from "./paper-note-state";
-vi.mock("@neoread/api", () => ({
+vi.mock("@neoread/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@neoread/api")>()),
   api: {
-    documentNote: vi.fn(async () => ({ body: "original", updatedAt: "" })),
+    documentNote: vi.fn(async () => ({
+      body: "original",
+      revision: "rev",
+      updatedAt: "",
+    })),
     saveDocumentNote: vi.fn(async (_id: string, body: string) => ({
       body,
+      revision: "rev",
       updatedAt: "",
     })),
   },
@@ -60,7 +66,9 @@ const type = async (body: string) => {
 };
 const mount = async () =>
   act(async () =>
-    root.render(<PaperNote document={paper({ id: `editor-${++id}` })} annotations={[]} />),
+    root.render(
+      <PaperNote document={paper({ id: `editor-${++id}` })} annotations={[]} />,
+    ),
   );
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -100,15 +108,19 @@ it("keeps a failed read disabled and allows retrying without writing an empty no
   expect(value()).toBe("original");
   expect(api.saveDocumentNote).not.toHaveBeenCalled();
 });
-it("discards unsaved edits on failure and restores the last saved note", async () => {
+it("retains unsaved edits on blur failure and retries with the same base", async () => {
   await mount();
   vi.mocked(api.saveDocumentNote).mockRejectedValueOnce(new Error("offline"));
-  await type("discard this draft");
+  await type("local text");
   await act(async () =>
     richField()!.dispatchEvent(new FocusEvent("focusout", { bubbles: true })),
   );
   await act(async () => {
-    await vi.waitFor(() => expect(value()).toBe("original"));
+    await vi.waitFor(() => expect(value()).toBe("local text"));
+  });
+  expect(tabCloseWarning("editor-" + id)).toBeTruthy();
+  await act(async () => {
+    button("重试").click();
   });
   expect(tabCloseWarning(`editor-${id}`)).toBeNull();
   expect(button("重试")).toBeUndefined();
@@ -117,6 +129,7 @@ it("loads the note byte for byte and never saves merely by opening, focusing and
   const original = "##  Original\n\n* list\n\n$x_{1}$\n\\* 转义 <br />\n";
   vi.mocked(api.documentNote).mockResolvedValueOnce({
     body: original,
+    revision: "rev",
     updatedAt: "",
   });
   await mount();
@@ -156,6 +169,7 @@ it("keeps unsupported existing HTML as literal text and never renders it", async
   const original = "before\n\n<div data-x=old>keep this</div>\n\nafter";
   vi.mocked(api.documentNote).mockResolvedValueOnce({
     body: original,
+    revision: "rev",
     updatedAt: "",
   });
   await mount();
@@ -171,7 +185,10 @@ it("isolates pending editor mounts under StrictMode", async () => {
   await act(async () =>
     root.render(
       <StrictMode>
-        <PaperNote document={paper({ id: `editor-${++id}` })} annotations={[]} />
+        <PaperNote
+          document={paper({ id: `editor-${++id}` })}
+          annotations={[]}
+        />
       </StrictMode>,
     ),
   );
@@ -227,7 +244,7 @@ it("syncs an external draft into the editor before subsequent typing", async () 
   );
 });
 
-it("flushes the shared draft when the note tab becomes inactive and clears the close guard after discarding a failed write", async () => {
+it("flushes the shared draft when the note tab becomes inactive and keeps the draft until a successful retry", async () => {
   await mount();
   const noteId = `editor-${id}`;
   await type("Pending tab draft");
@@ -235,20 +252,28 @@ it("flushes the shared draft when the note tab becomes inactive and clears the c
   vi.mocked(api.saveDocumentNote).mockRejectedValueOnce(new Error("offline"));
   await act(async () =>
     root.render(
-      <PaperNote document={paper({ id: noteId })} annotations={[]} active={false} />,
+      <PaperNote
+        document={paper({ id: noteId })}
+        annotations={[]}
+        active={false}
+      />,
     ),
   );
   expect(richField()).toBeNull();
   expect(api.saveDocumentNote).toHaveBeenLastCalledWith(
     noteId,
     "Pending tab draft",
+    "rev",
   );
-  expect(tabCloseWarning(noteId)).toBeNull();
+  expect(tabCloseWarning(noteId)).toBeTruthy();
   await act(async () =>
-    root.render(<PaperNote document={paper({ id: noteId })} annotations={[]} />),
+    root.render(
+      <PaperNote document={paper({ id: noteId })} annotations={[]} />,
+    ),
   );
   await waitForRich();
-  expect(value()).toBe("original");
+  expect(value()).toBe("Pending tab draft");
+  await act(async () => button("重试").click());
   expect(tabCloseWarning(noteId)).toBeNull();
 });
 it("preserves the exact draft and returns focus after expanded editing", async () => {
@@ -266,7 +291,8 @@ it("preserves the exact draft and returns focus after expanded editing", async (
   expect(value()).toBe(raw);
   expect(api.saveDocumentNote).toHaveBeenLastCalledWith(
     `editor-${id}`,
-    raw
+    raw,
+    "rev",
   );
 });
 it("uses NeoRead links for excerpts while retaining legacy content", async () => {
@@ -284,7 +310,9 @@ it("uses NeoRead links for excerpts while retaining legacy content", async () =>
     },
   ];
   await act(async () =>
-    root.render(<PaperNote document={paper({ id: noteId })} annotations={annotations} />),
+    root.render(
+      <PaperNote document={paper({ id: noteId })} annotations={annotations} />,
+    ),
   );
   const legacy =
     "## Existing note\n\n[source](reader://open?id=old)\n\n$x_{1}$\n\n  ";
@@ -292,10 +320,7 @@ it("uses NeoRead links for excerpts while retaining legacy content", async () =>
   await act(async () => button("摘录批注").click());
   expect(value().startsWith(legacy.trimEnd() + "\n\n")).toBe(true);
   expect(value()).toContain(`neoread://open?id=${noteId}&annotation=mark`);
-  expect(api.saveDocumentNote).toHaveBeenLastCalledWith(
-    noteId,
-    value()
-  );
+  expect(api.saveDocumentNote).toHaveBeenLastCalledWith(noteId, value(), "rev");
   expect(button("摘录批注").disabled).toBe(true);
 });
 
@@ -310,6 +335,7 @@ it("autosaves edits after five seconds", async () => {
     expect(api.saveDocumentNote).toHaveBeenCalledExactlyOnceWith(
       `editor-${id}`,
       "Main contribution",
+      "rev",
     );
   } finally {
     vi.useRealTimers();
@@ -321,7 +347,11 @@ it("closes expanded editing when its document becomes inactive without rewriting
   await waitForRich();
   await act(async () =>
     root.render(
-      <PaperNote document={paper({ id: `editor-${id}` })} annotations={[]} active={false} />,
+      <PaperNote
+        document={paper({ id: `editor-${id}` })}
+        annotations={[]}
+        active={false}
+      />,
     ),
   );
   expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -401,5 +431,47 @@ it("appends a reader citation to the end and saves it when the note is closed", 
   expect(api.saveDocumentNote).toHaveBeenLastCalledWith(
     closedDoc,
     "original\n\n> reader\n",
+    "rev",
+  );
+});
+
+it("compares literal Markdown, confirms overwrites and shows a second conflict in the expanded editor", async () => {
+  await mount();
+  await act(async () => button("展开论文笔记").click());
+  await type("draft ![](assets/local.png)");
+  vi.mocked(api.saveDocumentNote)
+    .mockRejectedValueOnce(
+      new NoteConflictError({
+        body: "<script>other</script>",
+        revision: "remote",
+      }),
+    )
+    .mockRejectedValueOnce(
+      new NoteConflictError({ body: "newer", revision: "newer" }),
+    );
+  await act(async () => button("保存并收起").click());
+  await waitForRich();
+  await act(async () => button("展开论文笔记").click());
+  await waitForRich();
+  await act(async () => button("对比冲突").click());
+  expect(
+    document.querySelector('pre[aria-label="最新保存"]')?.textContent,
+  ).toBe("<script>other</script>");
+  expect(document.querySelector("pre script")).toBeNull();
+  await act(async () => button("使用本机草稿").click());
+  expect(api.saveDocumentNote).toHaveBeenCalledTimes(1);
+  await act(async () => button("确认覆盖").click());
+  expect(
+    document.querySelector('pre[aria-label="最新保存"]')?.textContent,
+  ).toBe("newer");
+  expect(
+    document.querySelector('pre[aria-label="本机草稿"]')?.textContent,
+  ).toBe("draft ![](assets/local.png)");
+  await act(async () => button("保留双份").click());
+  expect(value()).toBe("newer\n\n---\n\ndraft ![](assets/local.png)");
+  expect(api.saveDocumentNote).toHaveBeenLastCalledWith(
+    "editor-" + id,
+    value(),
+    "newer",
   );
 });

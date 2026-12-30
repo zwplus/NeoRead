@@ -5397,7 +5397,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The document's free-form paper note */
+        /** Free-form note for a book or paper */
         get: {
             parameters: {
                 query?: never;
@@ -5415,10 +5415,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
-                            body: string;
-                            updatedAt?: string;
-                        };
+                        "application/json": components["schemas"]["DocumentNote"];
                     };
                 };
                 /** @description Error */
@@ -5444,6 +5441,8 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @description Revision read with the draft base. An omitted revision can only initialize an unset note or replay the existing body. */
+                        baseRevision?: string;
                         body: string;
                     };
                 };
@@ -5455,9 +5454,20 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
+                        "application/json": components["schemas"]["DocumentNote"];
+                    };
+                };
+                /** @description Base changed. Compare the current note before retrying. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
                         "application/json": {
-                            body: string;
-                            updatedAt?: string;
+                            /** @enum {unknown} */
+                            code: "note_conflict";
+                            error: string;
+                            current: components["schemas"]["DocumentNote"];
                         };
                     };
                 };
@@ -8593,6 +8603,12 @@ export interface components {
             /** @constant */
             event: "tool";
             data: components["schemas"]["ToolActivity"];
+        };
+        DocumentNote: {
+            body: string;
+            /** @description Opaque content revision, including for the empty note. */
+            revision: string;
+            updatedAt?: string;
         };
         Error: {
             error: string;

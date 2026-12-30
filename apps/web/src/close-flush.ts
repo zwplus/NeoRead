@@ -1,10 +1,6 @@
 import { saveReaderSettings } from "./neoread-settings";
 import { flushProgress } from "./progress";
-import {
-  flushPaperNotes,
-  hasPendingPaperNotes,
-  takePaperNoteSaveWarning,
-} from "./paper-note-state";
+import { flushPaperNotes, hasPendingPaperNotes } from "./paper-note-state";
 import { useReaderStore } from "./store";
 
 /** Save reading state when the window closes. Installed outside React so a crashed UI still answers the desktop close request. */
@@ -32,15 +28,12 @@ export function installCloseFlush() {
       flushPaperNotes(),
       saveReaderSettings(useReaderStore.getState().theme),
     ]);
-    // Note write failures are already reported and discarded. Other reading
-    // state failures retain the existing close protection.
-    const failed = [results[0], results[2]].find(
-      (result) => result.status === "rejected",
-    );
+    // A failed save or unresolved comparison still owns a draft. Keep
+    // Electron's Return / Exit decision in the native close path.
+    const failed = results.find((result) => result.status === "rejected");
     if (failed?.status === "rejected") throw failed.reason;
     // Editing can continue while progress/settings requests are in flight.
-    await flushPaperNotes().catch(() => {});
-    if (takePaperNoteSaveWarning()) return { noteSaveDiscarded: true };
+    await flushPaperNotes();
   });
   return () => {
     window.removeEventListener("pagehide", flush);

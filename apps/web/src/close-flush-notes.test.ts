@@ -4,11 +4,18 @@ import { api } from "@neoread/api";
 import { installCloseFlush } from "./close-flush";
 import { getPaperNote, hasPendingPaperNotes } from "./paper-note-state";
 
-vi.mock("@neoread/api", () => ({
+vi.mock("@neoread/api", async (importOriginal) => ({
+  NoteConflictError: (await importOriginal<typeof import("@neoread/api")>())
+    .NoteConflictError,
   api: {
-    documentNote: vi.fn(async () => ({ body: "", updatedAt: "" })),
+    documentNote: vi.fn(async () => ({
+      body: "",
+      revision: "rev",
+      updatedAt: "",
+    })),
     saveDocumentNote: vi.fn(async (_id: string, body: string) => ({
       body,
+      revision: "rev",
       updatedAt: "",
     })),
     saveSettings: vi.fn(async () => {}),
@@ -56,7 +63,11 @@ it("saves edits made while settings are saving, including another document edite
       finishSettings = () => resolve(theme);
     });
   });
-  let finishA!: (note: { body: string; updatedAt: string }) => void;
+  let finishA!: (note: {
+    body: string;
+    revision: string;
+    updatedAt: string;
+  }) => void;
   vi.mocked(api.saveDocumentNote).mockImplementationOnce(
     () =>
       new Promise((resolve) => {
@@ -76,13 +87,19 @@ it("saves edits made while settings are saving, including another document edite
   expect(api.saveDocumentNote).toHaveBeenCalledWith(
     a.id,
     "typed during settings save",
+    "rev",
   );
   b.edit("another document edited during note save");
-  finishA({ body: "typed during settings save", updatedAt: "" });
+  finishA({
+    body: "typed during settings save",
+    revision: "rev",
+    updatedAt: "",
+  });
   await closing;
   expect(api.saveDocumentNote).toHaveBeenCalledWith(
     b.id,
     "another document edited during note save",
+    "rev",
   );
   expect(hasPendingPaperNotes()).toBe(false);
   releaseA();
@@ -90,7 +107,7 @@ it("saves edits made while settings are saving, including another document edite
   uninstall();
 });
 
-it("discards a failed note, waits for other writes, and acknowledges close with a warning", async () => {
+it("retains a failed note and waits for other writes before rejecting close", async () => {
   vi.useFakeTimers();
   let close!: () => Promise<unknown>;
   Object.defineProperty(window, "neoreadDesktop", {
@@ -107,9 +124,13 @@ it("discards a failed note, waits for other writes, and acknowledges close with 
   const releaseA = a.subscribe(() => {}),
     releaseB = b.subscribe(() => {});
   await Promise.all([a.load(), b.load()]);
-  a.edit("discard this");
+  a.edit("keep this");
   b.edit("save this");
-  let finish!: (result: { body: string; updatedAt: string }) => void;
+  let finish!: (result: {
+    body: string;
+    revision: string;
+    updatedAt: string;
+  }) => void;
   vi.mocked(api.saveDocumentNote)
     .mockRejectedValueOnce(new Error("disk error"))
     .mockImplementationOnce(
@@ -125,13 +146,15 @@ it("discards a failed note, waits for other writes, and acknowledges close with 
   });
   await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
   expect(closed).toBe(false);
-  finish({ body: "save this", updatedAt: "" });
-  await expect(closing).resolves.toEqual({ noteSaveDiscarded: true });
-  expect(a.getSnapshot().body).toBe("");
+  finish({ body: "save this", revision: "rev", updatedAt: "" });
+  await expect(closing).rejects.toThrow("disk error");
+  expect(a.getSnapshot().body).toBe("keep this");
+  expect(hasPendingPaperNotes()).toBe(true);
+  await close();
   expect(b.getSnapshot().body).toBe("save this");
   expect(hasPendingPaperNotes()).toBe(false);
   await vi.advanceTimersByTimeAsync(15000);
-  expect(api.saveDocumentNote).toHaveBeenCalledTimes(2);
+  expect(api.saveDocumentNote).toHaveBeenCalledTimes(3);
   releaseA();
   releaseB();
   uninstall();

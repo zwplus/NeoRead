@@ -2,9 +2,11 @@ package neoread
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"regexp"
 	"slices"
@@ -181,7 +183,14 @@ func (s *Server) appendAnswerNote(documentID, annotationID string, answer append
 	return note, string(encoded), "", 0, ""
 }
 
+// Content revisions cover imports, merges and WebDAV without changing stored
+// rows or sync records. A timestamp alone can repeat within a burst of saves.
+func noteRevision(body string) string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(body)))
+}
+
 type documentNote struct {
+	Revision  string `json:"revision"`
 	Body      string `json:"body"`
 	UpdatedAt string `json:"updatedAt,omitempty"`
 }
@@ -193,6 +202,7 @@ func (s *Store) readDocumentNote(ctx context.Context, documentID string) (docume
 	if err == sql.ErrNoRows {
 		err = nil
 	}
+	note.Revision = noteRevision(note.Body)
 	return note, err
 }
 
@@ -205,20 +215,52 @@ func (s *Server) documentNote(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, note)
 }
 func (s *Server) saveDocumentNote(w http.ResponseWriter, r *http.Request) {
-	var note documentNote
-	if !decode(w, r, &note) {
+	var input struct {
+		Body         *string `json:"body"`
+		BaseRevision string  `json:"baseRevision"`
+	}
+	if !decode(w, r, &input) {
 		return
 	}
-	if utf8.RuneCountInString(note.Body) > 100000 {
-		fail(w, 400, "笔记最多 100000 个字符")
+	if input.Body == nil || utf8.RuneCountInString(*input.Body) > 100000 {
+		fail(w, 400, "请提供笔记正文，最多 100000 个字符")
 		return
 	}
-	if _, err := s.Store.Document(r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if _, err := s.Store.Document(id); err != nil {
 		fail(w, 404, "文档不存在")
 		return
 	}
-	note.UpdatedAt = now()
-	if _, err := s.Store.DB.Exec("INSERT INTO document_notes VALUES(?,?,?) ON CONFLICT(document_id) DO UPDATE SET body=excluded.body,updated_at=excluded.updated_at", r.PathValue("id"), note.Body, note.UpdatedAt); err != nil {
+	// The read and the upsert must share the same SQLite transaction. A
+	// concurrent writer cannot commit between this check and a successful save.
+	tx, err := s.Store.DB.BeginTx(r.Context(), nil)
+	if err != nil {
+		fail(w, 500, "笔记保存失败")
+		return
+	}
+	defer tx.Rollback()
+	var current documentNote
+	err = tx.QueryRow("SELECT body,updated_at FROM document_notes WHERE document_id=?", id).Scan(&current.Body, &current.UpdatedAt)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		fail(w, 500, "无法读取笔记")
+		return
+	}
+	current.Revision = noteRevision(current.Body)
+	if current.Body == *input.Body {
+		// Acknowledgement lost on a prior PUT. Do not touch the timestamp.
+		respond(w, 200, current)
+		return
+	}
+	// Older clients may only initialize an unset note.
+	if input.BaseRevision != current.Revision && !(input.BaseRevision == "" && errors.Is(err, sql.ErrNoRows)) {
+		respond(w, 409, map[string]any{"code": "note_conflict", "error": "笔记已更改", "current": current})
+		return
+	}
+	note := documentNote{Body: *input.Body, UpdatedAt: now(), Revision: noteRevision(*input.Body)}
+	if _, err = tx.Exec("INSERT INTO document_notes VALUES(?,?,?) ON CONFLICT(document_id) DO UPDATE SET body=excluded.body,updated_at=excluded.updated_at", id, note.Body, note.UpdatedAt); err == nil {
+		err = tx.Commit()
+	}
+	if err != nil {
 		fail(w, 500, "笔记保存失败")
 		return
 	}

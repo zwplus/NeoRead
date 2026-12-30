@@ -5807,7 +5807,7 @@
         {
           "get":
             {
-              "summary": "The document's free-form paper note",
+              "summary": "Free-form note for a book or paper",
               "parameters":
                 [
                   {
@@ -5826,20 +5826,7 @@
                         {
                           "application/json":
                             {
-                              "schema":
-                                {
-                                  "type": "object",
-                                  "properties":
-                                    {
-                                      "body":
-                                        {
-                                          "type": "string",
-                                          "maxLength": 100000,
-                                        },
-                                      "updatedAt": { "type": "string" },
-                                    },
-                                  "required": ["body"],
-                                },
+                              "schema": { "$ref": "#/components/schemas/DocumentNote" },
                             },
                         },
                     },
@@ -5880,6 +5867,7 @@
                               "type": "object",
                               "properties":
                                 {
+                                  "baseRevision": { "type": "string", "description": "Revision read with the draft base. An omitted revision can only initialize an unset note or replay the existing body." },
                                   "body":
                                     { "type": "string", "maxLength": 100000 },
                                 },
@@ -5897,19 +5885,27 @@
                         {
                           "application/json":
                             {
+                              "schema": { "$ref": "#/components/schemas/DocumentNote" },
+                            },
+                        },
+                    },
+                  "409":
+                    {
+                      "description": "Base changed. Compare the current note before retrying.",
+                      "content":
+                        {
+                          "application/json":
+                            {
                               "schema":
                                 {
                                   "type": "object",
+                                  "required": ["code", "error", "current"],
                                   "properties":
                                     {
-                                      "body":
-                                        {
-                                          "type": "string",
-                                          "maxLength": 100000,
-                                        },
-                                      "updatedAt": { "type": "string" },
+                                      "code": { "enum": ["note_conflict"] },
+                                      "error": { "type": "string" },
+                                      "current": { "$ref": "#/components/schemas/DocumentNote" },
                                     },
-                                  "required": ["body"],
                                 },
                             },
                         },
@@ -10126,6 +10122,17 @@
                     "required": ["event", "data"],
                   },
                 ],
+            },
+          "DocumentNote":
+            {
+              "type": "object",
+              "required": ["body", "revision"],
+              "properties":
+                {
+                  "body": { "type": "string", "maxLength": 100000 },
+                  "revision": { "type": "string", "description": "Opaque content revision, including for the empty note." },
+                  "updatedAt": { "type": "string" },
+                },
             },
           "Error":
             {
