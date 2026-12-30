@@ -1,6 +1,6 @@
 # 坚果云 / WebDAV 同步
 
-本功能在 zwplus/NeoRead 的 `dev` 桌面源码中提供。无需 NeoRead 账号，默认不配置、不开启自动同步。网页开发模式和官方 Pro 安装包不在此说明的验证范围内。
+本说明适用于 [NeoRead Plus Windows x64](https://github.com/zwplus/NeoRead/releases/latest)。无需 NeoRead 账号，默认不配置、不开启自动同步。网页开发模式和官方 Pro 安装包不在此说明的验证范围内。
 
 ## 第一次连接
 

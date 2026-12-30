@@ -2,11 +2,32 @@
   <img src="assets/logo/neoread-logo.svg" width="112" alt="NeoRead logo" />
 </p>
 
-<h1 align="center">NeoRead</h1>
+<h1 align="center">NeoRead Plus</h1>
 
 <p align="center">
-  <a href="README.md">简体中文</a> · <b>English</b> · <a href="https://neoread.app/">Website</a> · <a href="https://github.com/cynicalight/NeoRead/releases/latest">Download</a>
+  <a href="README.md">简体中文</a> · <b>English</b> · <a href="https://github.com/zwplus/NeoRead/releases/latest">Download Plus for Windows x64</a> · <a href="docs/plus-windows.md">Install &amp; update (中文)</a> · <a href="https://github.com/zwplus/NeoRead/releases">Release history</a>
 </p>
+
+NeoRead Plus is an **unofficial fork** of [cynicalight/NeoRead](https://github.com/cynicalight/NeoRead) for **Windows x64**. It has its own installation directory, default library and update channel. Keep the two apps’ libraries separate.
+
+**Installing or upgrading** · Download the Windows installer and `SHA256SUMS.txt` from the same Plus release and verify the SHA-256 hash. The 0.15.4 installer is unsigned. If an older version fails to update, save your work, quit Plus, back up your library and run the installer manually in your existing Plus installation directory.
+
+## What Plus adds
+
+- **Global system prompt** · Edit or restore preferences under **Settings → Agent → Global system prompt**. The default asks the model to answer only explicit questions and distinguish paper claims from inference, citing the relevant passages. Changes apply on the next turn in new and existing workbench and reader chats. Built-in rules and translation settings stay in effect.
+- **Optional sync** · Open **Settings → Papers / Books → [Nutstore / WebDAV sync](docs/webdav.md)** for originals, attachments, progress and notes. Sync is off by default. Enable **Sync translations and parsed documents** separately on each device.
+- **Conflict protection** · Compare a local draft with the latest saved note or annotation before choosing which to keep. You can also keep both. See [editing notes in multiple windows](#editing-notes-in-multiple-windows).
+- **Offline workspace search** · Plus bundles [fd and ripgrep](docs/plus-windows.md#agent-离线查找) for file and text searches under existing permissions. Remote models still need a connection.
+
+Use **About NeoRead Plus → [Check for updates](docs/plus-windows.md#检查更新)**. Starting with 0.15.4, Plus can resume an interrupted installer download once in the same session if the total size is known, part of the file was saved and the server supports the requested byte range.
+
+**From the original project** · Version 0.15.4 includes `#605` and `#606` for smoother bilingual reading, scrolling and tab switching in long PDFs.
+
+---
+
+## About the original NeoRead project
+
+[Original website](https://neoread.app/) · [Original project downloads](https://github.com/cynicalight/NeoRead/releases/latest)
 
 > The name NeoRead is inspired entirely by NeoVim — a tribute to the classic editor slowly drifting further away from me.
 
@@ -72,16 +93,20 @@ AI in NeoRead is a tool for examining the text rather than replacing it. Whether
 
 ## Downloads and Local Data
 
-Desktop installers are available on [neoread.app](https://neoread.app/) and [GitHub Releases](https://github.com/cynicalight/NeoRead/releases/latest) for Apple Silicon and Intel macOS (DMG / update ZIP), Windows x64 (EXE), and Ubuntu / Debian Linux (`.deb`). Release binaries mirror official signed **NeoRead Pro** builds, while this repository hosts the open-source codebase that you can build and run directly (see [packaging and release notes (Chinese)](docs/releasing.md)). The desktop app includes update checks, proxy settings, redacted [diagnostic bundles (Chinese)](docs/diagnostics.md), and the `neoread` CLI for interacting with the running local service ([CLI docs (Chinese)](docs/cli.md)).
+For **NeoRead Plus (Windows x64)**, use the [Plus release page](https://github.com/zwplus/NeoRead/releases/latest).
+
+The original project offers installers on [neoread.app](https://neoread.app/) and [GitHub Releases](https://github.com/cynicalight/NeoRead/releases/latest) for Apple Silicon and Intel macOS (DMG / update ZIP), Windows x64 (EXE), and Ubuntu / Debian Linux (`.deb`). The original project mirrors signed **NeoRead Pro** builds and provides source code that you can build and run directly (see [packaging and release notes (Chinese)](docs/releasing.md)). The desktop app includes update checks, proxy settings, redacted [diagnostic bundles (Chinese)](docs/diagnostics.md), and the `neoread` CLI for interacting with the running local service ([CLI docs (Chinese)](docs/cli.md)).
 
 All original books and articles are stored as plain files in your local folder, while reading progress, annotations, notes, and conversations live in a SQLite database in the same directory (defaulting on macOS to `~/Library/Application Support/NeoRead/library/` for installed builds, `NeoRead Dev/library/` for `pnpm desktop`, and `.neoread/` at the repo root for `pnpm dev`). You can relocate the data directory under **Settings → Library location** ([migration notes (Chinese)](docs/neoread-migration.md)); to back up, quit the app and copy the entire folder.
 
 ## Build from Source
 
+These commands check out the Plus `dev` branch.
+
 Building locally requires **Node.js 22+, pnpm 10.30.3, and Go 1.26.5+**.
 
 ```sh
-git clone https://github.com/cynicalight/NeoRead.git
+git clone --branch dev https://github.com/zwplus/NeoRead.git
 cd NeoRead
 pnpm install
 pnpm desktop

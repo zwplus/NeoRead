@@ -2,11 +2,32 @@
   <img src="assets/logo/neoread-logo.svg" width="112" alt="NeoRead logo" />
 </p>
 
-<h1 align="center">NeoRead</h1>
+<h1 align="center">NeoRead Plus</h1>
 
 <p align="center">
-  <b>简体中文</b> · <a href="README.en.md">English</a> · <a href="https://neoread.app/">官网</a> · <a href="https://github.com/cynicalight/NeoRead/releases/latest">下载</a>
+  <b>简体中文</b> · <a href="README.en.md">English</a> · <a href="https://github.com/zwplus/NeoRead/releases/latest">下载 Plus 最新正式版（Windows x64）</a> · <a href="docs/plus-windows.md">安装与更新</a> · <a href="https://github.com/zwplus/NeoRead/releases">版本记录</a>
 </p>
+
+NeoRead Plus 是 [cynicalight/NeoRead](https://github.com/cynicalight/NeoRead) 的**非官方分支**，仅发布 **Windows x64** 安装包。Plus 有独立的安装目录、默认书库和更新渠道。请勿与原版共用书库。
+
+**安装与升级**　请从上方下载入口获取同一版本的 Windows 安装包和 `SHA256SUMS.txt`，核对 SHA-256。0.15.4 安装包未签名。旧版更新失败时，请保存编辑、退出 Plus、备份书库，再手动运行新安装包，沿用原 Plus 安装目录。
+
+## Plus 增加了什么
+
+- **全局系统提示词**　在「设置 → Agent → 全局系统提示词」编辑或恢复默认偏好。默认只回答明确提出的问题，讨论论文时区分原文与推断并标明出处。保存后，工作台和阅读器的所有会话从下一轮起采用新偏好。内置规则和翻译设置不变。
+- **跨设备同步**　在「设置 → 论文库 / 图书库 → [坚果云 / WebDAV 同步](docs/webdav.md)」同步原件、附件、阅读进度和笔记。同步默认关闭。需要时，在每台设备单独勾选「同步译文与解析结果」。
+- **笔记冲突保护**　文档笔记冲突时暂停自动保存，点「对比冲突」查看最新内容与本机草稿。笔记和批注均可保留最新、保留双份或确认覆盖。
+- **工作区离线检索**　随包提供 [fd 和 ripgrep](docs/plus-windows.md#agent-离线查找)，Agent 无需临时下载工具即可查找文件名和正文。原有权限仍适用，远程模型仍需联网。
+
+在「关于 NeoRead Plus → [检查更新](docs/plus-windows.md#检查更新)」获取新版。运行 0.15.4 后，安装包下载中断时满足条件可在本次下载中续传一次。
+
+**来自原项目的改进**　0.15.4 合入了 `#605` 和 `#606`，减少长 PDF 对照阅读、滚动和标签切换时的卡顿。
+
+---
+
+## NeoRead 原项目介绍
+
+[原项目官网](https://neoread.app/) · [原项目各平台下载](https://github.com/cynicalight/NeoRead/releases/latest)
 
 > NeoRead的命名灵感完全来源于NeoVim，纪念那个离我渐渐远去的古法编辑器。
 
@@ -64,20 +85,20 @@ AI 在这里是辅助理解原文的工具，而不是替代原文的捷径。�
 
 ## 下载与本地数据
 
-**本分支的 Windows 安装包**使用 NeoRead Plus 独立更新渠道，详情见[安装与更新说明](docs/plus-windows.md)。下方官网和 Pro 镜像信息属于原项目。
+**[NeoRead Plus（Windows x64）](https://github.com/zwplus/NeoRead/releases/latest)** 的安装、校验和更新步骤见 [Plus Windows 指南](docs/plus-windows.md)。
 
-可从[官网](https://neoread.app/)或 [GitHub Releases](https://github.com/cynicalight/NeoRead/releases/latest) 下载桌面安装包，提供 Apple Silicon 与 Intel Mac（DMG / 更新 ZIP）、Windows x64（EXE）以及 Ubuntu / Debian Linux（`.deb`）版本。Release 安装包镜像自官方签名的 **NeoRead Pro**；本仓库开放公开源码，可直接编译运行，版本与升级说明见[安装包与发版说明](docs/releasing.md)。桌面端支持更新检查、代理配置与脱敏[诊断日志](docs/diagnostics.md)导出，并附带命令行工具 `neoread`，可在终端中通过运行中的本地服务操作书库与文库（见[命令行说明](docs/cli.md)）。
+**原项目**的[官网](https://neoread.app/)和 [GitHub Releases](https://github.com/cynicalight/NeoRead/releases/latest) 提供 Apple Silicon 与 Intel Mac（DMG / 更新 ZIP）、Windows x64（EXE）以及 Ubuntu / Debian Linux（`.deb`）版本。这些安装包镜像自官方签名的 **NeoRead Pro**。原项目的公开源码可直接编译运行，详见[安装包与发版说明](docs/releasing.md)。桌面端支持更新检查、代理配置与脱敏[诊断日志](docs/diagnostics.md)导出，并附带命令行工具 `neoread`，可在终端中通过运行中的本地服务操作书库与文库（见[命令行说明](docs/cli.md)）。
 
 所有书籍与文献原文件都原样保存在本地文件夹中，阅读进度、批注、笔记与对话记录存放在同一目录的 SQLite 数据库里（macOS 已安装桌面版默认位于 `~/Library/Application Support/NeoRead/library/`，`pnpm desktop` 位于 `NeoRead Dev/library/`，`pnpm dev` 网页模式位于项目根目录的 `.neoread/`）。可在「设置 → 书库位置」中将数据目录迁移到自定义文件夹（旧版迁移规则见[迁移说明](docs/neoread-migration.md)）；日常备份只需先关闭软件，再复制整个数据文件夹即可。
 
-本分支桌面版可选用[坚果云 / WebDAV 双向同步](docs/webdav.md)。无需 NeoRead 账号，默认关闭。首次连接请备份书库并使用独立目录。
-
 ## 从源码运行
+
+以下命令检出 Plus 的 `dev` 分支。
 
 本地编译需要 **Node.js 22+、pnpm 10.30.3 和 Go 1.26.5+**。
 
 ```sh
-git clone https://github.com/cynicalight/NeoRead.git
+git clone --branch dev https://github.com/zwplus/NeoRead.git
 cd NeoRead
 pnpm install
 pnpm desktop
