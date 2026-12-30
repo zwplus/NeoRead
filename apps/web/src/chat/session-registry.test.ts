@@ -112,7 +112,7 @@ it("shares one in-flight turn across viewers and preserves mixed-focus history o
       provider: input.provider,
       webSearch: { provider: "off", url: "", hasKey: false },
       reading: {
-        documentId: "a", context: input.context, references: input.references,
+        documentId: "a", documentIds: input.documentIds, context: input.context, references: input.references,
         readingLocation: input.readingLocation, images: [{ id: "p2-b1", page: 2, label: "figure" }],
       },
       prepareSession: () => api.chatSession(id),
@@ -122,7 +122,7 @@ it("shares one in-flight turn across viewers and preserves mixed-focus history o
     expect(await upload?.text()).toBe("memo");
     expect(api.startChatRun).toHaveBeenNthCalledWith(1, "a", id, expect.objectContaining({
       skill: "review", webSearch: false, context: input.context, readingLocation: input.readingLocation,
-      references: input.references, attachments: ["p2-b1"],
+      references: input.references, attachments: ["p2-b1"], documentIds: ["a", "b"], paperGroup: true,
     }));
     await workbench.send(input);
     expect(api.startChatRun).toHaveBeenNthCalledWith(2, "", id, expect.objectContaining({

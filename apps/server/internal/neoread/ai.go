@@ -44,6 +44,7 @@ func apiProvider(c APIConnection) Provider {
 var chatMessageIDPattern = regexp.MustCompile(`^[a-f0-9]{32}$`)
 
 type chatRequest struct {
+	PaperGroup        bool            `json:"paperGroup,omitempty"`
 	FocusedDocumentID string          `json:"focusedDocumentId,omitempty"`
 	ApprovalPolicy    string          `json:"approvalPolicy,omitempty"`
 	WebSearch         *bool           `json:"webSearch"`
@@ -61,7 +62,7 @@ type chatRequest struct {
 }
 
 func (req chatRequest) message(documentID string, search bool, skill *chatSkill) Message {
-	user := Message{ID: req.UserMessageID, DocumentID: documentID, Role: "user", Content: req.Prompt, WebSearch: search, Context: *req.Context, References: req.References, ReadingLocation: req.ReadingLocation, Libraries: req.Libraries, DocumentIDs: req.DocumentIDs}
+	user := Message{ID: req.UserMessageID, DocumentID: documentID, Role: "user", Content: req.Prompt, WebSearch: search, Context: *req.Context, References: req.References, ReadingLocation: req.ReadingLocation, Libraries: req.Libraries, DocumentIDs: req.DocumentIDs, PaperGroup: req.PaperGroup}
 	if skill != nil {
 		user.Skill = skill.name
 	}
@@ -123,6 +124,10 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	d, status, err := s.validateTurnScope(focus, req.Libraries, req.DocumentIDs)
 	if err != nil {
 		fail(w, status, err.Error())
+		return
+	}
+	if req.PaperGroup && !s.Store.samePaperGroup(d, req.DocumentIDs) {
+		fail(w, 409, "正文或附录已变更，请刷新论文库后重试")
 		return
 	}
 	if focus == "" {

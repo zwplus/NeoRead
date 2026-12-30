@@ -299,6 +299,7 @@ export interface Document {
   readingStatus: ReadingStatus;
   noteCount: number;
   /** Additional files and links, excluding the primary PDF. */
+  supplementOf?: string;
   attachmentCount?: number;
   /** Highlights and underlines. */
   highlightCount: number;
@@ -942,6 +943,7 @@ export interface Message {
   /** Optional explicit scope, independent of the document being read. */
   libraries?: LibraryMode[];
   documentIds?: string[];
+  paperGroup?: boolean;
   references?: SourceReference[];
   id: string;
   /** The document being read on this turn, or empty in the workbench. */

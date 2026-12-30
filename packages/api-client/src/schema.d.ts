@@ -1902,6 +1902,11 @@ export interface paths {
                          */
                         library?: "books" | "papers";
                         /**
+                         * @description Reuse an active duplicate without requeueing. Reject trashed or other-library duplicates.
+                         * @enum {unknown}
+                         */
+                        keepExisting?: "1";
+                        /**
                          * @description Confirms a paper over 100 pages or 100 MB. Without it such a paper fails with 409, code large-paper and its page count.
                          * @enum {unknown}
                          */
@@ -4802,6 +4807,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/documents/{id}/supplements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Atomically link independent paper PDFs to a primary PDF */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        children: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Linked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok: boolean;
+                        };
+                    };
+                };
+                /** @description Invalid group or document unavailable */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/documents/{id}/supplements/{child}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                child: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove only this paper-to-supplement link */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    child: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Unlinked */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/documents/{id}/related/{other}": {
         parameters: {
             query?: never;
@@ -7548,6 +7652,8 @@ export interface paths {
                         provider: "codex" | "claude" | "kimi" | "api";
                         approvalPolicy?: components["schemas"]["ChatApprovalPolicy"];
                         prompt: string;
+                        /** @description Require selected IDs to belong to the focused PDF group at admission. */
+                        paperGroup?: boolean;
                         /** @description This turn's preferred document. Empty or omitted means no focus; never inherited from the session or previous question. */
                         focusedDocumentId?: string;
                         context: string;
@@ -8277,6 +8383,8 @@ export interface components {
             /** @enum {unknown} */
             readingStatus: "unread" | "reading" | "done";
             noteCount: number;
+            /** @description Active primary paper PDF ID */
+            supplementOf?: string;
             attachmentCount?: number;
             /** @description Highlights and underlines */
             highlightCount: number;
@@ -8430,6 +8538,7 @@ export interface components {
             workbenchFolderPlan?: components["schemas"]["WorkbenchFolderPlan"];
             libraries?: components["schemas"]["ChatLibraries"];
             documentIds?: components["schemas"]["ChatDocumentIds"];
+            paperGroup?: boolean;
             chatRun?: components["schemas"]["ChatRun"];
             /** @description Applied instructions inherited by this forked user message. Does not identify a runnable attempt. */
             appliedInstructions?: components["schemas"]["ChatRunInstruction"][];

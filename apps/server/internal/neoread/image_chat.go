@@ -454,7 +454,7 @@ func (s *Store) prepareChatQuestion(messages []Message, user Message) ([]Message
 }
 
 func sameChatQuestion(a, b Message) bool {
-	if a.WebSearch != b.WebSearch || a.Skill != b.Skill || !slices.Equal(a.Libraries, b.Libraries) || !slices.Equal(a.DocumentIDs, b.DocumentIDs) {
+	if a.PaperGroup != b.PaperGroup || a.WebSearch != b.WebSearch || a.Skill != b.Skill || !slices.Equal(a.Libraries, b.Libraries) || !slices.Equal(a.DocumentIDs, b.DocumentIDs) {
 		return false
 	}
 	if a.DocumentID != b.DocumentID || a.SessionID != b.SessionID || a.Content != b.Content || a.Context != b.Context || !sameChatJSON(a.References, b.References) || !sameChatJSON(a.ReadingLocation, b.ReadingLocation) || len(a.Attachments) != len(b.Attachments) {

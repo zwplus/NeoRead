@@ -327,9 +327,11 @@ export function LibrarySidebar({
   const count = (v: PaperView, subcategories = subcategoryItems) =>
     v === "duplicates"
       ? duplicates
-      : documents.filter((d) =>
-          matchesView(d, v, jobs, { subcategories, smart }),
-        ).length;
+      : new Set(
+          documents
+            .filter((d) => matchesView(d, v, jobs, { subcategories, smart }))
+            .map((d) => d.supplementOf || d.id),
+        ).size;
   const byId = new Map(documents.map((d) => [d.id, d]));
   // Holding ⌥ marks every category that holds the selected document.
   const marked = alt && selectedId ? byId.get(selectedId) : undefined;

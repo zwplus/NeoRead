@@ -43,6 +43,9 @@ vi.mock("@neoread/api", () => ({
     changeLibraryTag: vi.fn(async () => ({ changed: 1 })),
     changeLibraryFolder: vi.fn(async () => ({ changed: 1 })),
     documentNote: vi.fn(async () => ({ body: "" })),
+    import: vi.fn(),
+    linkSupplements: vi.fn(async () => ({ ok: true })),
+    unlinkSupplement: vi.fn(async () => ({ ok: true })),
     mergeDocuments: vi.fn(async () => ({ trashed: [] })),
     relateDocuments: vi.fn(async () => ({})),
     unrelateDocuments: vi.fn(async () => ({})),
@@ -2340,6 +2343,103 @@ const supplement = {
   url: "",
   createdAt: "2026-10-23T00:00:00Z",
 };
+it.each(["existing", "new"])(
+  "adds an %s supplement from main paper details",
+  async (mode) => {
+    await act(async () => usePaperUI.getState().select("a"));
+    await act(async () => button("管理 PDF 附录").click());
+    const dialog = document.querySelector<HTMLElement>(
+      '[role="dialog"]:not(.detail-sheet)',
+    )!;
+    if (mode === "existing") {
+      await act(async () =>
+        dialog.querySelector<HTMLElement>('[role="checkbox"]')!.click(),
+      );
+      await act(async () =>
+        [...dialog.querySelectorAll("button")]
+          .find((b) => b.textContent?.includes("关联为附录"))!
+          .click(),
+      );
+      expect(api.import).not.toHaveBeenCalled();
+      expect(api.linkSupplements).toHaveBeenCalledWith("a", ["b"]);
+    } else {
+      const input =
+        dialog.querySelector<HTMLInputElement>('input[type="file"]')!;
+      const file = new File(["%PDF-"], "new.pdf", { type: "application/pdf" });
+      vi.mocked(api.import).mockResolvedValueOnce(paper({ id: "new" }));
+      Object.defineProperty(input, "files", { value: [file] });
+      await act(async () => {
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(api.import).toHaveBeenCalledWith(file, "papers", false, "", true);
+      expect(api.linkSupplements).toHaveBeenCalledWith("a", ["new"]);
+    }
+  },
+);
+it("links existing papers under the selected primary and detaches without importing", async () => {
+  vi.mocked(api.documents)
+    .mockResolvedValueOnce([{ ...docs[0], supplementOf: "b" }, docs[1]])
+    .mockResolvedValueOnce(docs);
+  await act(async () => usePaperUI.getState().startPicking(["a", "b"]));
+  await act(async () => button("关联为附录").click());
+  const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(dialog().textContent).toContain("选择主论文");
+  await act(async () =>
+    dialog().querySelectorAll<HTMLElement>('[role="radio"]')[1].click(),
+  );
+  await act(async () =>
+    [...dialog().querySelectorAll("button")]
+      .find((b) => b.textContent?.includes("关联为附录"))!
+      .click(),
+  );
+  expect(api.linkSupplements).toHaveBeenCalledWith("b", ["a"]);
+  expect(host.querySelectorAll("[data-paper-id]")).toHaveLength(1);
+  expect(usePaperUI.getState().picking).toBe(false);
+  await act(async () => button("管理 PDF 附录").click());
+  await act(async () =>
+    [...document.querySelectorAll("button")]
+      .find((b) => b.textContent === "解除关联")!
+      .click(),
+  );
+  expect(api.unlinkSupplement).toHaveBeenCalledWith("b", "a");
+  expect(host.querySelectorAll("[data-paper-id]")).toHaveLength(2);
+});
+
+it("opens a matched supplement in the full reader while keeping preview attachments separate", async () => {
+  vi.mocked(api.paperAttachments).mockResolvedValue([supplement]);
+  const child = { ...docs[1], supplementOf: "a", percentage: 0.4 };
+  await act(async () => {
+    useReaderStore.setState({
+      documents: [
+        { ...docs[0], attachmentCount: 1 },
+        child,
+        paper({ id: "third", title: "More", supplementOf: "a" }),
+      ],
+    });
+    usePaperUI.getState().setQuery("Graph");
+  });
+  expect(host.querySelectorAll("[data-paper-id]")).toHaveLength(1);
+  expect(navButton("全部论文").querySelector(".nav-count")?.textContent).toBe(
+    "1",
+  );
+  const matched = host.querySelector<HTMLElement>('[data-supplement-id="b"]')!;
+  expect(matched.textContent).toContain("匹配");
+  expect(matched.textContent).toContain("40%");
+  expect(host.querySelectorAll("[data-attachment-row]")).toHaveLength(4);
+  expect(host.querySelector("table")?.getAttribute("aria-rowcount")).toBe("6");
+  await act(async () => {
+    matched.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  });
+  expect(open).toHaveBeenCalledWith(child);
+  expect(useAttachments.getState().preview).toBeNull();
+  await act(async () =>
+    useReaderStore.setState({
+      libraryPreferences: { papers: { layout: "card" } },
+    }),
+  );
+  await act(async () => button("附录 · Graph Attention Networks").click());
+  expect(open).toHaveBeenCalledTimes(2);
+});
 it("expands child attachments in the table without adding paper selections", async () => {
   vi.mocked(api.paperAttachments).mockResolvedValue([supplement]);
   await act(async () =>

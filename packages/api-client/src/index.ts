@@ -774,9 +774,11 @@ export const api = {
     library: LibraryMode = "books",
     allowLarge = false,
     folder = "",
+    keepExisting = false,
   ) => {
     const form = new FormData();
     form.append("library", library);
+    if (keepExisting) form.append("keepExisting", "1");
     if (allowLarge) form.append("allowLarge", "1");
     if (folder.startsWith("smart:"))
       form.append("smartCategory", folder.slice(6));
@@ -816,6 +818,16 @@ export const api = {
     request<Document>(`/api/documents/${encodeURIComponent(id)}/trash`, {
       method: "POST",
     }),
+  linkSupplements: (parent: string, children: string[]) =>
+    request<{ ok: boolean }>(
+      `/api/documents/${encodeURIComponent(parent)}/supplements`,
+      { method: "PUT", body: JSON.stringify({ children }) },
+    ),
+  unlinkSupplement: (parent: string, child: string) =>
+    request<{ ok: boolean }>(
+      `/api/documents/${encodeURIComponent(parent)}/supplements/${encodeURIComponent(child)}`,
+      { method: "DELETE" },
+    ),
   relateDocuments: (id: string, other: string) =>
     request<Document>(
       `/api/documents/${encodeURIComponent(id)}/related/${encodeURIComponent(other)}`,
@@ -1142,6 +1154,7 @@ export const api = {
     input: Pick<Message, "libraries" | "documentIds"> & {
       /** Explicit question snapshot overrides the positional focus, even when empty. */
       focusedDocumentId?: string;
+      paperGroup?: boolean;
       provider: string;
       approvalPolicy?: ChatRun["approvalPolicy"];
       prompt: string;

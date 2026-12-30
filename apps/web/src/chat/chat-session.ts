@@ -29,6 +29,7 @@ export type ChatInput = {
   skill?: string;
   libraries?: LibraryMode[];
   documentIds?: string[];
+  paperGroup?: boolean;
   /** Stable identity of the question across explicit regeneration attempts. */
   userMessageId?: string;
   readingLocation?: DocumentLocation;
@@ -55,6 +56,7 @@ function savedQuestionInput(question: Message, provider: string): ChatInput {
     skill: question.skill,
     libraries: question.libraries,
     documentIds: question.documentIds,
+    paperGroup: question.paperGroup,
   };
 }
 

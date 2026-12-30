@@ -145,6 +145,8 @@ import {
   resizeStep,
 } from "./resize";
 
+import { groupPapers } from "./supplements";
+import { SupplementDialog } from "./SupplementDialog";
 import { AttachmentRows, AttachmentDetail } from "./AttachmentRows";
 import { useAttachmentDrop } from "./attachment-drop";
 import {
@@ -251,7 +253,7 @@ export function PaperLibrary({
     if (selectedAttachment && selectedAttachment.documentId !== selectedId)
       useAttachments.setState({ selected: null });
   }, [selectedId, selectedAttachment]);
-  const visible = useMemo(
+  const matches = useMemo(
     () =>
       view === "trash"
         ? []
@@ -275,6 +277,27 @@ export function PaperLibrary({
       reverse,
     ],
   );
+  const { visible, children, hits } = useMemo(
+    () => groupPapers(documents, matches),
+    [documents, matches],
+  );
+  const [supplementDocs, setSupplementDocs] = useState<Document[] | null>(null);
+  const selectedParent = documents.find(
+    (d) => d.id === selectedId,
+  )?.supplementOf;
+  const searching =
+    !!query.trim() || tagFilter.tags.length > 0 || view !== "all";
+  useEffect(() => {
+    const expand = new Set<string>();
+    if (selectedParent) expand.add(selectedParent);
+    if (searching)
+      for (const doc of matches)
+        if (doc.supplementOf) expand.add(doc.supplementOf);
+    if (expand.size)
+      useAttachments.setState((s) => ({
+        expanded: new Set([...s.expanded, ...expand]),
+      }));
+  }, [selectedParent, searching, matches]);
   const [exportDocuments, setExportDocuments] = useState<Document[] | null>(
     null,
   );
@@ -350,12 +373,13 @@ export function PaperLibrary({
         if (!expanded.expanded.has(id)) return;
         const items = expanded.items[id];
         const status = !items || expanded.errors[id] || expanded.uploads[id];
-        if (!items?.length && !status) return;
-        count += 1 + (items?.length ?? 0) + (status ? 1 : 0);
+        const supplements = children.get(id)?.length ?? 0;
+        if (!items?.length && !status && !supplements) return;
+        count += 1 + supplements + (items?.length ?? 0) + (status ? 1 : 0);
         offsets.set(index, count);
       });
     return { count, offsets };
-  }, [expanded, visibleIds]);
+  }, [expanded, visibleIds, children]);
   const selected = documents.find((d) => d.id === selectedId);
   const pickedDocs = documents.filter((d) => picked.has(d.id));
   const pickedById = new Map(pickedDocs.map((doc) => [doc.id, doc]));
@@ -614,6 +638,7 @@ export function PaperLibrary({
   const actions: PaperMenuActions = {
     export: (doc) => setExportDocuments([doc]),
     open: openDocument,
+    supplements: setSupplementDocs,
     addAttachment: (doc, kind) => {
       useAttachments.setState({ selected: null });
       ui.select(doc.id);
@@ -642,7 +667,9 @@ export function PaperLibrary({
   const focusRow = (id: string) =>
     requestAnimationFrame(() =>
       listRef.current
-        ?.querySelector<HTMLElement>(`[data-paper-id="${id}"]`)
+        ?.querySelector<HTMLElement>(
+          `[data-paper-id="${id}"], [data-supplement-id="${id}"]`,
+        )
         ?.focus(),
     );
   const onListKey = (e: React.KeyboardEvent) => {
@@ -692,7 +719,11 @@ export function PaperLibrary({
         )?.closest<HTMLElement>("[data-paper-id], [data-attachment-row]");
         const index = current
           ? rows.indexOf(current)
-          : rows.findIndex((row) => row.dataset.paperId === selectedId);
+          : rows.findIndex(
+              (row) =>
+                (row.dataset.paperId || row.dataset.supplementId) ===
+                selectedId,
+            );
         const next =
           rows[
             Math.max(
@@ -778,6 +809,8 @@ export function PaperLibrary({
         showAuthors={showAuthors}
         showBilingualTitles={showBilingualTitles}
         fillTableSpace={fillTableSpace}
+        supplements={children.get(doc.id)}
+        openSupplement={openDocument}
         expanded={expandedAttachments.has(doc.id)}
         onToggleAttachments={() => toggleAttachments(doc.id)}
         doc={doc}
@@ -836,6 +869,8 @@ export function PaperLibrary({
       />
       {!picking && !card && expandedAttachments.has(doc.id) && (
         <AttachmentRows
+          supplements={children.get(doc.id)}
+          matches={searching ? hits : undefined}
           doc={doc}
           parentIndex={rowIndex}
           onMenuChange={onMenuChange}
@@ -1203,7 +1238,7 @@ export function PaperLibrary({
                         showAuthors={showAuthors}
                         showBilingualTitles={showBilingualTitles}
                         table
-                        selectedId={selectedId}
+                        selectedId={selectedParent || selectedId}
                       >
                         {(doc, index, menu) =>
                           renderRow(
@@ -1247,7 +1282,7 @@ export function PaperLibrary({
                     order={order}
                     showAuthors={showAuthors}
                     showBilingualTitles={showBilingualTitles}
-                    selectedId={selectedId}
+                    selectedId={selectedParent || selectedId}
                   >
                     {(doc, index, menu) =>
                       renderRow(doc, undefined, true, index, menu)
@@ -1263,6 +1298,17 @@ export function PaperLibrary({
           {picking && (
             <DocumentBatchBar
               className="paper-batch-bar"
+              leading={
+                pickedDocs.length > 1 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSupplementDocs(pickedDocs)}
+                  >
+                    {t("关联为附录")}
+                  </Button>
+                )
+              }
               docs={pickedDocs}
               allChecked={allPicked}
               onToggleAll={() => {
@@ -1325,6 +1371,14 @@ export function PaperLibrary({
               ))}
           </DetailSheet>
         </div>
+      )}
+      {supplementDocs && (
+        <SupplementDialog
+          initial={supplementDocs}
+          documents={documents}
+          onClose={() => setSupplementDocs(null)}
+          openDocument={openDocument}
+        />
       )}
       {exportDocuments && (
         <ExportDocumentDialog
@@ -1588,6 +1642,8 @@ function PaperRow({
   moreMenu,
   expanded,
   onToggleAttachments,
+  supplements = [],
+  openSupplement,
   onSettings,
 }: {
   doc: Document;
@@ -1616,33 +1672,46 @@ function PaperRow({
   moreMenu: React.ReactNode;
   expanded: boolean;
   onToggleAttachments: () => void;
+  supplements?: Document[];
+  openSupplement: (doc: Document) => void;
   onSettings?: () => void;
 }) {
   const upload = useAttachments((s) => s.uploads[doc.id]);
   const cached = useAttachments((s) => s.items[doc.id]);
   const hasAttachments =
-    (doc.attachmentCount || 0) > 0 || !!cached?.length || !!upload;
+    supplements.length > 0 ||
+    (doc.attachmentCount || 0) > 0 ||
+    !!cached?.length ||
+    !!upload;
   const drop = useAttachmentDrop(doc, expanded && !picking && hasAttachments);
-  const disclosure = !picking && !card && hasAttachments && (
-    <Button
-      size="icon-xs"
-      variant="ghost"
-      className="paper-attachment-toggle"
-      data-row-action
-      aria-label={
-        expanded
-          ? t("收起 {{title}} 的附件", { title: doc.title })
-          : t("展开 {{title}} 的附件", { title: doc.title })
-      }
-      aria-expanded={expanded}
-      onClick={(event) => {
-        event.stopPropagation();
-        onToggleAttachments();
-      }}
-    >
-      <ChevronRight className={expanded ? "rotate-90" : undefined} />
-    </Button>
-  );
+  const disclosure = !picking &&
+    (!card || supplements.length > 0) &&
+    hasAttachments && (
+      <Button
+        size={supplements.length ? "xs" : "icon-xs"}
+        variant="ghost"
+        className="paper-attachment-toggle"
+        data-row-action
+        aria-label={
+          supplements.length
+            ? expanded
+              ? t("收起 {{title}} 的附录", { title: doc.title })
+              : t("展开 {{title}} 的附录", { title: doc.title })
+            : expanded
+              ? t("收起 {{title}} 的附件", { title: doc.title })
+              : t("展开 {{title}} 的附件", { title: doc.title })
+        }
+        aria-expanded={expanded}
+        onClick={(event) => {
+          event.stopPropagation();
+          onToggleAttachments();
+        }}
+      >
+        {supplements.length > 0 &&
+          t("附录 {{count}}", { count: supplements.length })}
+        <ChevronRight className={expanded ? "rotate-90" : undefined} />
+      </Button>
+    );
   const authors = showAuthors ? authorsShort(doc) : "";
   const authorLine = authors && (
     <p className="paper-row-byline" title={authors}>
@@ -1994,6 +2063,23 @@ function PaperRow({
               {translationLine}
             </div>
             {authorLine}
+            {!picking &&
+              expanded &&
+              supplements.map((d) => (
+                <Button
+                  key={d.id}
+                  data-row-action
+                  size="xs"
+                  variant="ghost"
+                  className="w-full justify-start"
+                  title={d.title}
+                  onClick={() => openSupplement(d)}
+                >
+                  <span className="truncate">
+                    {t("附录 · {{title}}", { title: d.title })}
+                  </span>
+                </Button>
+              ))}
             <div
               className="book-progress"
               role="progressbar"

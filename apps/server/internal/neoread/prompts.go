@@ -166,6 +166,15 @@ func (chat *chatInput) writeTurnScope(b *strings.Builder, tools chatTools) {
 		b.WriteString("；指定文档 ID：")
 		b.WriteString(jsonText(chat.DocumentIDs))
 		b.WriteString("。未指定的范围由任务决定。")
+		if chat.server != nil && chat.server.Store != nil && len(chat.DocumentIDs) > 1 && chat.DocumentID != "" {
+			if d, e := chat.server.Store.Document(chat.DocumentID); e == nil && chat.server.Store.samePaperGroup(d, chat.DocumentIDs) {
+				root := d.SupplementOf
+				if root == "" {
+					root = d.ID
+				}
+				b.WriteString("\n正文 PDF 的 ID 为 " + jsonText(root) + "，其余指定 PDF 是独立附录。按问题需要使用 library_search 联合检索，按 documentId 核对原文。回答中区分正文、附录标题和各自页码，逐条引用对应的 [R…] 资源，不能跨 PDF 套用页码或段落编号。")
+			}
+		}
 	}
 	if chat.SessionID != "" && chat.DocumentID == "" {
 		b.WriteString("\n本轮没有聚焦文档。历史焦点、位置和引用编号仅属于原来的文档，不是本轮证据。")

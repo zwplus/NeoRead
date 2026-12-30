@@ -230,6 +230,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/documents/{id}", s.deleteDocument)
 	mux.HandleFunc("POST /api/documents/{id}/trash", s.trashDocument)
 	mux.HandleFunc("POST /api/documents/{id}/merge", s.mergeDocuments)
+	mux.HandleFunc("PUT /api/documents/{id}/supplements", s.editSupplements)
+	mux.HandleFunc("DELETE /api/documents/{id}/supplements/{child}", s.editSupplements)
 	mux.HandleFunc("PUT /api/documents/{id}/related/{other}", s.relateDocuments)
 	mux.HandleFunc("DELETE /api/documents/{id}/related/{other}", s.unrelateDocuments)
 	mux.HandleFunc("POST /api/documents/{id}/restore", s.restoreDocument)
@@ -548,7 +550,7 @@ func (s *Server) importDocument(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, "保存失败")
 		return
 	}
-	d, status, err := s.importFileToCategory(r.Context(), temp.Name(), header.Filename, library, r.FormValue("allowLarge") == "1", r.FormValue("folder"), r.FormValue("smartCategory"))
+	d, status, err := s.importWithPolicy(r.Context(), temp.Name(), header.Filename, library, r.FormValue("allowLarge") == "1", r.FormValue("folder"), r.FormValue("smartCategory"), r.FormValue("keepExisting") == "1")
 	var large importError
 	if errors.As(err, &large) && large.code != "" {
 		respond(w, status, map[string]any{"error": large.message, "code": large.code, "pages": large.pages})
@@ -593,6 +595,10 @@ func (s *Server) importFile(ctx context.Context, temp, filename, library string,
 }
 
 func (s *Server) importFileToCategory(ctx context.Context, temp, filename, library string, allowLarge bool, folder, smartCategory string) (Document, int, error) {
+	return s.importWithPolicy(ctx, temp, filename, library, allowLarge, folder, smartCategory, false)
+}
+
+func (s *Server) importWithPolicy(ctx context.Context, temp, filename, library string, allowLarge bool, folder, smartCategory string, keepExisting bool) (Document, int, error) {
 	s.importMu.Lock()
 	defer s.importMu.Unlock()
 	kind := strings.TrimPrefix(strings.ToLower(filepath.Ext(filename)), ".")
@@ -629,6 +635,14 @@ func (s *Server) importFileToCategory(ctx context.Context, temp, filename, libra
 	if d, e := s.Store.Document(docID); e == nil {
 		if err := authorizeScopedLibraryImport(ctx, d); err != nil {
 			return Document{}, http.StatusForbidden, err
+		}
+		// A supplement picker may rediscover an existing file. Never restore
+		// it, move it between libraries or enqueue another processing job.
+		if keepExisting {
+			if d.DeletedAt != "" || d.Library != library {
+				return failure(409, "validate", "unavailable_existing_pdf", "文件已在其他书库或回收站中")
+			}
+			return d, 200, nil
 		}
 		// Importing a file again brings it back from the trash.
 		if d, err = s.restore(docID); err != nil {

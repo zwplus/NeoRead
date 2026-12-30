@@ -85,6 +85,7 @@ import { PaperMenuItems, type PaperMenuActions } from "./PaperMenu";
 import { CitationMenuItems } from "./CitationMenu";
 import { RelatedBack, RelatedDocuments } from "../RelatedDocuments";
 import { useDetailScroll } from "../related-navigation";
+import { unlinkSupplement } from "./SupplementDialog";
 import { PaperAttachments } from "./PaperAttachments";
 import { PaperNotes } from "./PaperNotes";
 import { conferenceVenue } from "./conferences";
@@ -377,6 +378,62 @@ export function PaperDetail({
             ? t("继续阅读 · {{percent}}%", { percent })
             : t("开始阅读")}
         </Button>
+        {doc.type === "pdf" && actions.supplements && (
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
+            {doc.supplementOf ? (
+              <>
+                {papers
+                  .filter((d) => d.id === doc.supplementOf)
+                  .map((parent) => (
+                    <Button
+                      key={parent.id}
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => actions.open(parent)}
+                    >
+                      <span className="truncate">
+                        {t("打开正文 · {{title}}", { title: parent.title })}
+                      </span>
+                    </Button>
+                  ))}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void unlinkSupplement(doc.supplementOf!, doc.id)
+                  }
+                >
+                  {t("解除关联")}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => actions.supplements?.([doc])}
+                >
+                  {t("管理 PDF 附录")}
+                </Button>
+                {papers
+                  .filter((d) => d.supplementOf === doc.id)
+                  .map((child) => (
+                    <Button
+                      key={child.id}
+                      variant="ghost"
+                      size="sm"
+                      className="justify-start"
+                      onClick={() => actions.open(child)}
+                    >
+                      <span className="truncate">
+                        {t("附录 · {{title}}", { title: child.title })}
+                      </span>
+                    </Button>
+                  ))}
+              </>
+            )}
+          </div>
+        )}
         <div className="paper-detail-actions">
           <DropdownMenu>
             <DropdownMenuTrigger

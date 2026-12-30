@@ -443,6 +443,7 @@ export function duplicateGroups(
   docs: Document[],
   notDuplicates: string[] = [],
 ) {
+  docs = docs.filter(d=>!d.supplementOf);
   const distinct = new Set(notDuplicates);
   const parent = docs.map((_, i) => i);
   const find = (i: number): number =>

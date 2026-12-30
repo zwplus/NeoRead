@@ -56,16 +56,18 @@ const (
 )
 
 type davClient struct {
-	outputMode    bool
-	outputs       *davState
-	outputObjects bool
-	outputStamps  map[string]string
-	sameLayout    map[string]string
-	cfg           davConfig
-	base          *url.URL
-	http          *http.Client
-	next          time.Time
-	calls         int
+	supplementMode bool
+	libraryRecords map[string]davRevision
+	outputMode     bool
+	outputs        *davState
+	outputObjects  bool
+	outputStamps   map[string]string
+	sameLayout     map[string]string
+	cfg            davConfig
+	base           *url.URL
+	http           *http.Client
+	next           time.Time
+	calls          int
 }
 
 func newDAV(cfg davConfig) (*davClient, error) {
@@ -84,6 +86,9 @@ func davDevice(s string) bool   { v, e := uuid.Parse(s); return e == nil && v.St
 func davDigest(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 func (d *davClient) scope() string {
 	base := d.libraryScope()
+	if d.supplementMode {
+		return base + "-supplements-v1"
+	}
 	if d.outputMode {
 		return base + "-results-v1"
 	}

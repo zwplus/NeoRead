@@ -86,6 +86,7 @@ import {
   neoreadLink,
 } from "@neoread/core";
 import { locationText } from "./location-label";
+import { paperGroupIds } from "./papers/supplements";
 import { Button } from "@neoread/ui/components/button";
 import { Badge } from "@neoread/ui/components/badge";
 import { Input } from "@neoread/ui/components/input";
@@ -497,6 +498,9 @@ export function Workspace({
     useReaderStore.getState().openWorkbench();
   };
   const documents = useReaderStore((state) => state.documents);
+  const groupIds = useMemo(() => paperGroupIds(doc.id, documents), [doc.id, documents]);
+  const [includeSupplements, setIncludeSupplements] = useState(true);
+  const jointSearch = includeSupplements && groupIds.length <= 32;
   const availableDocuments = useMemo(() => documents.some((item) => item.id === doc.id)
     ? documents : [doc, ...documents], [doc, documents]);
   const [showAll, setShowAll] = useState(false);
@@ -1433,7 +1437,10 @@ export function Workspace({
         draft: fromComposer ? draft : { prompt: explicitQuestion },
         provider,
         webSearch: aiConfig?.webSearch,
-        reading: { documentId: doc.id, images: attachments, ...captured },
+        reading: {
+          documentId: doc.id, images: attachments, ...captured,
+          documentIds: groupIds.length > 1 ? (jointSearch ? groupIds : [doc.id]) : undefined,
+        },
         prepareSession: prepareReaderSession,
         signal: controller.signal,
       });
@@ -1992,6 +1999,15 @@ export function Workspace({
           </div>
         }
       />
+      {groupIds.length > 1 && (
+        <Button size="xs" variant="ghost" className="mx-3 self-start"
+          aria-pressed={jointSearch} disabled={sending || groupIds.length > 32}
+          onClick={() => setIncludeSupplements(!includeSupplements)}>
+          {groupIds.length > 32 ? t("仅当前 PDF（联合检索最多 32 份）")
+            : jointSearch ? t("检索正文和附录 · {{count}} 份 PDF", { count: groupIds.length })
+            : t("仅检索当前 PDF")}
+        </Button>
+      )}
       <ChatComposer
         documents={availableDocuments}
         draft={draft}

@@ -9,6 +9,7 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@neoread/ui/components/context-menu";
+import { unlinkSupplement } from "./SupplementDialog";
 import { usePaperUI } from "./state";
 import {
   attachmentPreviewKind,
@@ -34,7 +35,11 @@ export function AttachmentRows({
   parentIndex,
   onMenuChange,
   openDocument,
+  supplements = [],
+  matches,
 }: {
+  supplements?: Document[];
+  matches?: Set<string>;
   doc: Document;
   colSpan?: number;
   parentIndex?: number;
@@ -49,13 +54,20 @@ export function AttachmentRows({
   const batch = useAttachments((s) => s.uploads[doc.id]);
   const { armed, ...dropHandlers } = useAttachmentDrop(doc, true);
   const clickIntent = useClickIntent(`${selectedPaper}:${selected?.id}`);
-  if (items?.length === 0 && !batch && !error) return null;
-  const select = (item: PaperAttachment | null) => {
-    usePaperUI.getState().select(doc.id);
+  if (!supplements.length && items?.length === 0 && !batch && !error)
+    return null;
+  const select = (item: PaperAttachment | null, child?: Document) => {
+    usePaperUI.getState().select(child?.id || doc.id);
     useAttachments.setState({ selected: item });
   };
-  const row = (item: PaperAttachment | null, index: number) => {
-    const title = item?.title || t("正文", { context: "attachment" });
+  const row = (
+    item: PaperAttachment | null,
+    index: number,
+    child?: Document,
+  ) => {
+    const title = child
+      ? t("附录 · {{title}}", { title: child.title })
+      : item?.title || t("正文", { context: "attachment" });
     const content = (
       <>
         <span className="paper-child-icon">
@@ -67,21 +79,30 @@ export function AttachmentRows({
             <FileText />
           )}
         </span>
-        <span className="min-w-0 flex-1 truncate">{title}</span>
+        <span className="min-w-0 flex-1 truncate" title={title}>
+          {title}
+        </span>
+        {child && matches?.has(child.id) && (
+          <span className="font-medium">{t("匹配")}</span>
+        )}
         <span className="paper-child-meta">
-          {item?.kind === "file"
-            ? attachmentSize(item.size)
-            : item
-              ? t("链接")
-              : "PDF"}
+          {child
+            ? t("完整阅读 · {{percent}}%", {
+                percent: Math.round(child.percentage * 100),
+              })
+            : item?.kind === "file"
+              ? attachmentSize(item.size)
+              : item
+                ? t("链接")
+                : "PDF"}
         </span>
       </>
     );
-    const key = item?.id || "primary";
+    const key = child ? "pdf:" + child.id : item?.id || "primary";
     const open = () => {
       clickIntent.cancel();
       if (item) openAttachment(doc, item);
-      else openDocument(doc);
+      else openDocument(child || doc);
     };
     return (
       <ContextMenu key={key} onOpenChange={onMenuChange}>
@@ -92,26 +113,33 @@ export function AttachmentRows({
           data-attachment-drop={armed || undefined}
           {...dropHandlers}
           data-attachment-row={key}
+          data-supplement-id={child?.id}
           aria-rowindex={
             parentIndex === undefined ? undefined : parentIndex + 2 + index
           }
           data-parent-id={doc.id}
           data-selected={
+            (child && selectedPaper === child.id) ||
             (!!item && selected?.id === item.id) ||
             clickIntent.pending === `${doc.id}:${key}` ||
             undefined
           }
           tabIndex={0}
-          aria-label={t("{{title}}，{{paper}}的附件", {
-            title,
-            paper: doc.title,
-          })}
+          aria-label={
+            child
+              ? title
+              : t("{{title}}，{{paper}}的附件", {
+                  title,
+                  paper: doc.title,
+                })
+          }
           onClick={(event) => {
             // The second click of a double click opens instead, and an open
             // sheet switches at once; otherwise wait out the double click.
             if (event.detail > 1) return;
-            if (usePaperUI.getState().selectedId) select(item);
-            else clickIntent.defer(`${doc.id}:${key}`, () => select(item));
+            if (usePaperUI.getState().selectedId) select(item, child);
+            else
+              clickIntent.defer(`${doc.id}:${key}`, () => select(item, child));
           }}
           onDoubleClick={open}
           onKeyDown={(event) => {
@@ -123,7 +151,7 @@ export function AttachmentRows({
             if (event.key === " ") {
               event.preventDefault();
               event.stopPropagation();
-              select(item);
+              select(item, child);
             }
             if (event.key === "ArrowLeft") {
               event.preventDefault();
@@ -172,7 +200,14 @@ export function AttachmentRows({
               {t("下载文件")}
             </ContextMenuItem>
           )}
-          <ContextMenuItem onClick={() => select(item)}>
+          {child && (
+            <ContextMenuItem
+              onClick={() => void unlinkSupplement(doc.id, child.id)}
+            >
+              {t("解除关联")}
+            </ContextMenuItem>
+          )}
+          <ContextMenuItem onClick={() => select(item, child)}>
             {t("查看详情")}
           </ContextMenuItem>
           {item && (
@@ -230,14 +265,15 @@ export function AttachmentRows({
   return (
     <>
       {row(null, -1)}
-      {items?.map(row)}
+      {supplements.map((child, i) => row(null, i, child))}
+      {items?.map((item, i) => row(item, i + supplements.length))}
       {(!items || error || batch) &&
         (colSpan ? (
           <tr
             aria-rowindex={
               parentIndex === undefined
                 ? undefined
-                : parentIndex + 2 + (items?.length ?? 0)
+                : parentIndex + 2 + supplements.length + (items?.length ?? 0)
             }
             data-attachment-drop={armed || undefined}
             {...dropHandlers}

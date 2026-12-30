@@ -179,7 +179,7 @@ func (s *Server) continueSessionRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	document, _, err := s.validateTurnScope(record.DocumentID, user.Libraries, user.DocumentIDs)
-	if err != nil {
+	if err != nil || user.PaperGroup && !s.Store.samePaperGroup(document, user.DocumentIDs) {
 		fail(w, 409, "原问题资料范围已改变，无法继续")
 		return
 	}

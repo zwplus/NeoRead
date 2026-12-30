@@ -9,6 +9,7 @@ import { webSearchEnabled } from "./web-search";
 
 type ReadingSnapshot = Pick<ChatInput, "context" | "references" | "readingLocation"> & {
   documentId: string;
+  documentIds?: string[];
   images: ImageAttachment[];
 };
 
@@ -56,6 +57,10 @@ export async function startChatTurn({
     provider, prompt, skill,
     webSearch: webSearchEnabled(provider, webSearch),
     focusedDocumentId: reading?.documentId,
+    ...(reading?.documentIds && {
+      documentIds: reading.documentIds,
+      paperGroup: reading.documentIds.length > 1,
+    }),
     context: reading?.context ?? "",
     references: reading?.references ?? [],
     readingLocation: reading?.readingLocation,

@@ -90,6 +90,7 @@ export interface PaperMenuActions {
   trash: (docs: Document[]) => void;
   newCategory: (docs: Document[]) => void;
   newTag: (docs: Document[]) => void;
+  supplements?: (docs: Document[]) => void;
   addAttachment?: (doc: Document, kind: "file" | "link") => void;
 }
 
@@ -263,6 +264,14 @@ export function PaperMenuItems({
           <ReadingStatusSubmenu kind={kind} docs={docs} />
         </>
       )}
+      {actions.supplements &&
+        docs.length > 0 &&
+        docs.every((d) => d.type === "pdf" && !d.supplementOf) && (
+          <K.Item onClick={() => actions.supplements?.(docs)}>
+            <Link2 />
+            {one ? t("管理 PDF 附录") : t("关联为附录")}
+          </K.Item>
+        )}
       {one && one.type === "pdf" && actions.addAttachment && (
         <K.Sub>
           <K.SubTrigger>

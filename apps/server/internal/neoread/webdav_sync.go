@@ -40,6 +40,9 @@ type davState struct {
 
 func (d *davClient) logName(b *davDelta) string {
 	prefix := ""
+	if d.supplementMode {
+		prefix = "supplements-v1-"
+	}
 	if d.outputMode {
 		prefix = "results-v1-"
 	}
@@ -104,7 +107,7 @@ func (st *davState) save(db interface {
 
 // Whitelist user-owned fields. No settings, account, token, cache, host path,
 // chat or runtime tables are serialized. Empty string is a child tombstone.
-func davSnapshot(tx *sql.Tx) (map[string]string, error) {
+func davSnapshot(tx *sql.Tx, supplements bool) (map[string]string, error) {
 	out := map[string]string{}
 	queries := []string{
 		`SELECT id||'/file',json_object('type',type,'size',size,'created',created_at) FROM documents`,
@@ -116,6 +119,10 @@ func davSnapshot(tx *sql.Tx) (map[string]string, error) {
 		`SELECT document_id||'/annotation/'||id,body FROM annotations`,
 		`SELECT document_id||'/image/'||sha256,json_quote(extension) FROM note_image_pins JOIN note_image_blobs USING(sha256)`,
 		`SELECT document_id||'/attachment/'||id,json_object('id',id,'kind',kind,'title',title,'filename',filename,'mediaType',media_type,'size',size,'url',url,'createdAt',created_at,'sha256',sha256) FROM paper_attachments`,
+	}
+	if supplements {
+		// Separate sequence space: older clients still read all library logs.
+		queries = []string{queries[0], `SELECT child||'/supplement',json_quote(parent) FROM paper_supplements`}
 	}
 	for _, q := range queries {
 		rows, err := tx.Query(q)
@@ -156,18 +163,21 @@ func davSnapshot(tx *sql.Tx) (map[string]string, error) {
 	}
 	return out, nil
 }
-func (s *Store) davChanges(st *davState, device string) (*davDelta, error) {
+func (s *Store) davChanges(st *davState, device string, supplements bool) (*davDelta, error) {
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	current, err := davSnapshot(tx)
+	current, err := davSnapshot(tx, supplements)
 	if err != nil {
 		return nil, err
 	}
 	b := &davDelta{Version: 1, Device: device, Changes: map[string]string{}}
 	for k, v := range current {
+		if supplements && strings.HasSuffix(k, "/file") {
+			continue
+		}
 		if st.Records[k].Digest != davDigest([]byte(v)) {
 			b.Changes[k] = v
 		}
@@ -180,7 +190,7 @@ func (s *Store) davChanges(st *davState, device string) (*davDelta, error) {
 		// A local purge is never a remote purge. Do not remove annotations or
 		// attachments merely because the parent disappeared on this computer.
 		if current[id+"/file"] == "" {
-			if k == id+"/trash" && rev.Digest != davDigest([]byte("true")) {
+			if !supplements && k == id+"/trash" && rev.Digest != davDigest([]byte("true")) {
 				b.Changes[k] = "true"
 			}
 		} else if rev.Digest != davDigest(nil) {
@@ -373,6 +383,14 @@ func (s *Server) syncDAV(ctx context.Context, d *davClient, devices []string, re
 	if err := s.syncDAVLane(ctx, d, devices, result); err != nil {
 		return err
 	}
+	// Both endpoints must arrive before their association. The library
+	// lane already created the device directory, including on first sync.
+	d.supplementMode = true
+	err := s.syncDAVLane(ctx, d, append(slices.Clone(devices), d.cfg.Device), result)
+	d.supplementMode = false
+	if err != nil {
+		return err
+	}
 	if d.outputs != nil {
 		return s.installDAVOutputs(ctx, d, result)
 	}
@@ -385,6 +403,9 @@ func (s *Server) syncDAVLane(ctx context.Context, d *davClient, devices []string
 		return err
 	}
 	device := d.cfg.Device
+	if !d.outputMode && !d.supplementMode {
+		d.libraryRecords = st.Records
+	}
 	if d.outputMode {
 		d.outputs = st
 		if st.Outputs == nil {
@@ -419,10 +440,26 @@ func (s *Server) syncDAVLane(ctx context.Context, d *davClient, devices []string
 	if d.outputMode {
 		b, err = s.outputChanges(ctx, d)
 	} else {
-		b, err = s.Store.davChanges(st, device)
+		b, err = s.Store.davChanges(st, device, d.supplementMode)
 	}
 	if err != nil {
 		return err
+	}
+	if d.supplementMode {
+		// A PDF added during the original-file pass is not yet portable.
+		// Retry after publishing its original rather than emitting a dangling link.
+		for k, v := range b.Changes {
+			if v == "" {
+				continue
+			}
+			var parent string
+			if json.Unmarshal([]byte(v), &parent) != nil {
+				return davInvalid
+			}
+			if d.libraryRecords[k[:32]+"/file"].Digest == "" || d.libraryRecords[parent+"/file"].Digest == "" {
+				return davChanged
+			}
+		}
 	}
 	// Bound replay and checkpoint long initial uploads. A document and all
 	// its new children must reach peers in the same transaction.

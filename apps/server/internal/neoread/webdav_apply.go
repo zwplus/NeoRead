@@ -107,6 +107,17 @@ func (s *Store) stageDAV(ctx context.Context, d *davClient, b *davDelta, dir str
 }
 
 func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *davDelta, result *davResult) error {
+	for k, v := range b.Changes {
+		id, key, _ := strings.Cut(k, "/")
+		if d.supplementMode {
+			var parent string
+			if !davID.MatchString(id) || key != "supplement" || (v != "" && (json.Unmarshal([]byte(v), &parent) != nil || !davID.MatchString(parent) || parent == id || v != jsonText(parent))) {
+				return davInvalid
+			}
+		} else if key == "supplement" {
+			return davInvalid
+		}
+	}
 	dir, err := os.MkdirTemp(s.Store.Root, ".dav-")
 	if err != nil {
 		return err
@@ -130,11 +141,11 @@ func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *da
 		return err
 	}
 	defer tx.Rollback()
-	current, err := davSnapshot(tx)
+	current, err := davSnapshot(tx, d.supplementMode)
 	if err != nil {
 		return err
 	}
-	scope := d.scope()
+	scope := d.libraryScope()
 	keys := slices.Sorted(maps.Keys(b.Changes))
 	// Install originals before any dependent rows. Missing children alone
 	// cannot create a document. An edit during download must be sent first.
@@ -152,7 +163,16 @@ func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *da
 			if value != "" && !json.Valid([]byte(value)) {
 				return davInvalid
 			}
-			if current[id+"/file"] == "" && (!filePass || known) {
+			var parent string
+			if d.supplementMode && value != "" {
+				_ = json.Unmarshal([]byte(value), &parent)
+			}
+			if current[id+"/file"] == "" && (!filePass || known) || parent != "" && current[parent+"/file"] == "" {
+				// A peer can publish both logs between our two pulls. Retry
+				// unseen files next time, but respect a known local purge.
+				if d.supplementMode && (d.libraryRecords[id+"/file"].Digest == "" || parent != "" && d.libraryRecords[parent+"/file"].Digest == "") {
+					return davChanged
+				}
 				// A permanent local purge never triggers automatic reinstallation.
 				// Keep the incoming record available for manual recovery.
 				if _, e := tx.Exec("INSERT INTO webdav_conflicts VALUES(?,?,?,?,?)", scope, now(), k, local, value); e != nil {
@@ -161,7 +181,10 @@ func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *da
 				result.Conflicts++
 				continue
 			}
-			if known && rev.Digest != davDigest([]byte(local)) || !known && local != "" {
+			// Replaying a conflict cleanup on a new device may already
+			// have removed this edge before its tombstone arrives.
+			alreadyRemoved := d.supplementMode && local == "" && value == ""
+			if !alreadyRemoved && (known && rev.Digest != davDigest([]byte(local)) || !known && local != "") {
 				return davChanged
 			}
 			concurrent := known && b.Seen[rev.Device] < rev.Seq
@@ -209,7 +232,23 @@ func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *da
 					if json.Unmarshal([]byte(current[id+"/file"]), &info) != nil {
 						return davInvalid
 					}
-					if err = davUpdate(tx, id, key, value, info.Type, b.Blobs); err != nil {
+					if d.supplementMode {
+						if info.Type != "pdf" {
+							return davInvalid
+						}
+						if parent == "" {
+							_, err = tx.Exec("DELETE FROM paper_supplements WHERE child=?", id)
+						} else {
+							var p davFile
+							if json.Unmarshal([]byte(current[parent+"/file"]), &p) != nil || p.Type != "pdf" {
+								return davInvalid
+							}
+							_, err = tx.Exec("INSERT INTO paper_supplements(child,parent) VALUES(?,?) ON CONFLICT(child) DO UPDATE SET parent=excluded.parent", id, parent)
+						}
+					} else {
+						err = davUpdate(tx, id, key, value, info.Type, b.Blobs)
+					}
+					if err != nil {
 						return err
 					}
 					if key == "trash" && value == "true" {
@@ -221,6 +260,24 @@ func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *da
 			}
 			b.mark(st, k, value)
 		}
+	}
+	if d.supplementMode {
+		// Concurrent edits to different children can turn a parent into a
+		// child. Drop every nested edge (both in a two-cycle), archive it
+		// and let the next delta publish the resulting tombstones.
+		const nested = ` FROM paper_supplements WHERE parent IN (SELECT child FROM paper_supplements)`
+		if _, err = tx.Exec(`INSERT INTO webdav_conflicts SELECT ?,?,child||'/supplement',json_quote(parent),''`+nested, scope, now()); err != nil {
+			return err
+		}
+		removed, e := tx.Exec("DELETE" + nested)
+		if e != nil {
+			return e
+		}
+		n, e := removed.RowsAffected()
+		if e != nil {
+			return e
+		}
+		result.Conflicts += int(n)
 	}
 	for hash, f := range staged {
 		if f.kind != "blob" && !slices.Contains(originals, hash) {
@@ -254,7 +311,7 @@ func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *da
 			}
 		}
 	}
-	if d.outputs != nil {
+	if !d.supplementMode && d.outputs != nil {
 		for _, id := range originals {
 			if staged[id].output != nil {
 				delete(d.outputs.Outputs.Before, id)
@@ -265,7 +322,7 @@ func (s *Server) applyDAV(ctx context.Context, d *davClient, st *davState, b *da
 		}
 	}
 	b.advance(st)
-	if err = st.save(tx, scope); err != nil {
+	if err = st.save(tx, d.scope()); err != nil {
 		return err
 	}
 	if err = tx.Commit(); err != nil {
