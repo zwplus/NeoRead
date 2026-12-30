@@ -126,7 +126,7 @@ function NoteCard({
   answering: boolean;
   onGo: () => void;
   onDelete: () => void;
-  onSave: (note: string) => Promise<boolean>;
+  onSave: (base: Annotation, note: string) => Promise<boolean>;
   onAnswer: () => void;
   onResolve: (resolved: boolean) => void;
   onShowAnswer: (id: string) => void;
@@ -136,13 +136,20 @@ function NoteCard({
   const image = figure && failedImage !== figure.id ? figure : undefined;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(a.note);
+  const [base, setBase] = useState(a);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  useEffect(() => {
+    if (editing && !saving && draft === base.note && a.note !== base.note) {
+      setBase(a);
+      setDraft(a.note);
+    }
+  }, [a, base, draft, editing, saving]);
   const closeState = useRef({ editing, saving, changed: false });
   closeState.current = {
     editing,
     saving,
-    changed: draft !== a.note || uploading,
+    changed: draft !== base.note || uploading,
   };
   useEffect(
     () =>
@@ -165,6 +172,7 @@ function NoteCard({
             variant="ghost"
             aria-label={question ? t("编辑问题") : t("编辑批注")}
             onClick={() => {
+              setBase(a);
               setDraft(a.note);
               setEditing(true);
             }}
@@ -262,7 +270,7 @@ function NoteCard({
                 disabled={saving || uploading || (question && !draft.trim())}
                 onClick={() => {
                   setSaving(true);
-                  void onSave(draft)
+                  void onSave(base, draft)
                     .then((ok) => ok && setEditing(false))
                     .finally(() => setSaving(false));
                 }}
@@ -348,10 +356,7 @@ export function NotesPanel({
   answering: ReadonlySet<string>;
   onGo: (annotation: Annotation) => void;
   onDelete: (id: string) => void;
-  onSave: (
-    annotation: Annotation,
-    patch: { note: string; tags: string[] },
-  ) => Promise<boolean>;
+  onSave: (annotation: Annotation, note: string) => Promise<boolean>;
   onAnswer: (annotation: Annotation) => void;
   onResolve: (annotation: Annotation, resolved: boolean) => void;
   onShowAnswer: (id: string) => void;
@@ -494,7 +499,7 @@ export function NotesPanel({
               answering={answering.has(a.id)}
               onGo={() => onGo(a)}
               onDelete={() => onDelete(a.id)}
-              onSave={(note) => onSave(a, { note, tags: a.tags || [] })}
+              onSave={onSave}
               onAnswer={() => onAnswer(a)}
               onResolve={(resolved) => onResolve(a, resolved)}
               onShowAnswer={onShowAnswer}

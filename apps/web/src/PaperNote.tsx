@@ -24,11 +24,15 @@ import {
 import { annotationDigest } from "./notes-export";
 import { registerTabCloseGuard } from "./document-tab-guards";
 import { getPaperNote } from "./paper-note-state";
+import { NoteComparison } from "./NoteComparison";
 import { NoteEditor } from "./NoteEditor";
 import { appendNoteMarkdown } from "./note-images";
 import { useDocumentNavigation } from "./navigation-state";
 import { citationPlace, paperNoteCitations } from "./paper-note-citations";
-import { citationHref, citationLabel } from "./note-editor/note-citation-format";
+import {
+  citationHref,
+  citationLabel,
+} from "./note-editor/note-citation-format";
 
 const statusLabels = () => ({
   loading: t("读取中…"),
@@ -36,6 +40,7 @@ const statusLabels = () => ({
   dirty: t("待保存"),
   saving: t("保存中…"),
   saved: t("已保存"),
+  conflict: t("笔记冲突"),
 });
 
 export function PaperNote({
@@ -54,6 +59,8 @@ export function PaperNote({
   active?: boolean;
 }) {
   const documentId = doc.id;
+  const isBook = doc.library === "books";
+  const expandLabel = isBook ? t("展开图书笔记") : t("展开论文笔记");
   const navigation = useDocumentNavigation(documentId).state;
   const citations = useMemo(
     () =>
@@ -67,7 +74,7 @@ export function PaperNote({
     [doc, annotations, outline, navigation, annotationsLoaded],
   );
   const note = useMemo(() => getPaperNote(documentId), [documentId]);
-  const { body, status, error } = useSyncExternalStore(
+  const { body, status, error, conflict } = useSyncExternalStore(
     note.subscribe,
     note.getSnapshot,
   );
@@ -79,7 +86,20 @@ export function PaperNote({
     void note.load().catch(() => {});
   }, [note]);
   useEffect(() => {
-    if (active) return;
+    if (active) {
+      const check = () => {
+        if (!document.hidden) void note.checkForUpdates();
+      };
+      check();
+      window.addEventListener("focus", check);
+      document.addEventListener("visibilitychange", check);
+      const timer = setInterval(check, 10000);
+      return () => {
+        clearInterval(timer);
+        window.removeEventListener("focus", check);
+        document.removeEventListener("visibilitychange", check);
+      };
+    }
     setExpanded(false);
     if (note.hasPending()) void note.flush().catch(() => {});
   }, [active, note]);
@@ -89,20 +109,33 @@ export function PaperNote({
         note.getSnapshot().status === "saving"
           ? {
               blocked: true,
-              message: t("论文笔记正在保存，请保存完成后再关闭。"),
+              message: isBook
+                ? t("图书笔记正在保存，请保存完成后再关闭。")
+                : t("论文笔记正在保存，请保存完成后再关闭。"),
             }
-          : uploads.current
-            ? { message: t("论文笔记中的图片仍在上传，关闭后可能丢失。") }
-            : note.hasPending()
-              ? { message: t("论文笔记还有未保存的修改，关闭后可能丢失。") }
-              : null,
+          : note.getSnapshot().conflict
+            ? { blocked: true, message: t("请先处理笔记冲突") }
+            : uploads.current
+              ? {
+                  message: isBook
+                    ? t("图书笔记中的图片仍在上传，关闭后可能丢失。")
+                    : t("论文笔记中的图片仍在上传，关闭后可能丢失。"),
+                }
+              : note.hasPending()
+                ? {
+                    message: isBook
+                      ? t("图书笔记还有未保存的修改，关闭后可能丢失。")
+                      : t("论文笔记还有未保存的修改，关闭后可能丢失。"),
+                  }
+                : null,
       ),
-    [documentId, note],
+    [documentId, note, isBook],
   );
   const save = () => void note.flush().catch(() => {});
   // Expanding or collapsing swaps editors; an upload outlives the one it began in.
   const imageProps = {
     documentId,
+    ariaLabel: isBook ? t("编辑图书笔记") : t("编辑论文笔记"),
     onUploadingChange: (uploading: boolean) => {
       uploads.current += uploading ? 1 : -1;
     },
@@ -124,7 +157,17 @@ export function PaperNote({
       );
   const feedback = (
     <div className="paper-note-status" aria-live="polite">
-      {error ? (
+      {conflict ? (
+        <NoteComparison
+          latest={conflict.body}
+          draft={body}
+          busy={status === "saving"}
+          error={error}
+          onChoose={(choice) =>
+            void note.resolve(choice, conflict, body)?.catch(() => {})
+          }
+        />
+      ) : error ? (
         <>
           <span role="alert">
             {t("{{status}}：{{error}}", {
@@ -194,7 +237,7 @@ export function PaperNote({
                       ref={expandButton}
                       variant="ghost"
                       size="icon-xs"
-                      aria-label={t("展开论文笔记")}
+                      aria-label={expandLabel}
                       title={t("展开编辑")}
                     />
                   }
@@ -206,7 +249,7 @@ export function PaperNote({
                   className="rounded-full"
                   aria-label={t("保存")}
                   title={t("保存")}
-                  disabled={unavailable}
+                  disabled={unavailable || !!conflict}
                   onClick={save}
                 >
                   <Check className="size-3.5" />
@@ -218,7 +261,7 @@ export function PaperNote({
       </div>
       <DialogContent className="paper-note-dialog" finalFocus={expandButton}>
         <DialogHeader>
-          <DialogTitle>{t("论文笔记")}</DialogTitle>
+          <DialogTitle>{isBook ? t("图书笔记") : t("论文笔记")}</DialogTitle>
         </DialogHeader>
         {expanded && active && (
           <NoteEditor
@@ -238,6 +281,7 @@ export function PaperNote({
                   className="rounded-full"
                   aria-label={t("保存并收起")}
                   title={t("保存并收起")}
+                  disabled={unavailable || !!conflict}
                   onClick={() => {
                     save();
                     setExpanded(false);

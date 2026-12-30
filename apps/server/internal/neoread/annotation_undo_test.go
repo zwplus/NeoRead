@@ -50,7 +50,7 @@ func TestAnnotationUndoRestoresEditsAndDeletedIdentity(t *testing.T) {
 	a.Tags = []string{"标签"}
 	saved := undoMark(t, s, "client", a)
 	original, _ := annotationSnapshot(s.Store.DB, "doc")
-	w := undoRequest(t, s, "client", "PATCH", "/api/documents/doc/annotations/"+saved.ID, map[string]any{"note": "新笔记", "color": "#5b9fe8", "tags": []string{"新标签"}})
+	w := undoRequest(t, s, "client", "PATCH", "/api/documents/doc/annotations/"+saved.ID, map[string]any{"baseNote": saved.Note, "note": "新笔记", "color": "#5b9fe8", "tags": []string{"新标签"}})
 	if w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}

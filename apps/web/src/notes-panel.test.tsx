@@ -277,10 +277,7 @@ it("edits a note in place", async () => {
   expect(host.querySelector('[aria-label="按标签筛选"]')).toBeNull();
   expect(host.textContent).not.toContain("existing-tag");
   await act(async () => button("保存").click());
-  expect(handlers.onSave).toHaveBeenCalledWith(annotations[3], {
-    note: "Checked twice",
-    tags: ["existing-tag"],
-  });
+  expect(handlers.onSave).toHaveBeenCalledWith(annotations[3], "Checked twice");
   expect(host.querySelector('[aria-label="批注"]')).toBeNull();
 });
 
@@ -385,10 +382,10 @@ it("retains the Markdown draft and close warning when saving fails", async () =>
   const field = await noteEditorIn(host);
   await field.type("# 尚未保存\n\n**草稿**");
   await act(async () => button("保存").click());
-  expect(handlers.onSave).toHaveBeenCalledWith(annotations[3], {
-    note: "# 尚未保存\n\n**草稿**",
-    tags: ["existing-tag"],
-  });
+  expect(handlers.onSave).toHaveBeenCalledWith(
+    annotations[3],
+    "# 尚未保存\n\n**草稿**",
+  );
   expect(field.value()).toBe("# 尚未保存\n\n**草稿**");
   expect(tabCloseWarning("p")?.message).toContain("批注尚未保存");
 });
@@ -516,4 +513,35 @@ it("ignores scroll positions reported while the panel is hidden", async () => {
   root = createRoot(host);
   await renderPanel("p");
   expect(viewport().scrollTop).toBe(80);
+});
+
+it("refreshes clean annotation text but keeps the dirty editor's original base across stream updates", async () => {
+  await tab("批注");
+  await act(async () => button("编辑批注").click());
+  const field = await noteEditorIn(host);
+  const refresh = async (note: string) =>
+    act(async () =>
+      root.render(
+        <NotesPanel
+          document={paper({ id: "p" })}
+          annotations={annotations.map((a, i) =>
+            i === 3 ? { ...a, note } : a,
+          )}
+          messages={messages}
+          deleting={new Set()}
+          answering={new Set()}
+          {...handlers}
+        />,
+      ),
+    );
+  await refresh("synced");
+  expect(field.value()).toBe("synced");
+  await field.type("mine");
+  await refresh("newer");
+  expect(field.value()).toBe("mine");
+  await act(async () => button("保存").click());
+  expect(handlers.onSave).toHaveBeenCalledWith(
+    expect.objectContaining({ note: "synced" }),
+    "mine",
+  );
 });

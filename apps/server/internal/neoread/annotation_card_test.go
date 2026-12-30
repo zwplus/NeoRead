@@ -66,7 +66,7 @@ func TestPatchAnnotationCard(t *testing.T) {
 		t.Fatalf("card-only patch: %v", got)
 	}
 	// Other edits keep the card.
-	if got := patch(`{"note":"edited","color":"#5b9fe8"}`, 200); string(got["card"]) != card || string(got["note"]) != `"edited"` {
+	if got := patch(`{"baseNote":"note","note":"edited","color":"#5b9fe8"}`, 200); string(got["card"]) != card || string(got["note"]) != `"edited"` {
 		t.Fatalf("note patch lost card: %v", got)
 	}
 	for _, bad := range []string{`{"card":{"w":0,"h":1}}`, `{"card":[]}`, `{"card":{"text":{"blockId":"","side":"source","u":0,"v":0}}}`} {
@@ -90,7 +90,7 @@ func TestAnnotationUndoIgnoresAndKeepsCard(t *testing.T) {
 	a.Note = "原始笔记"
 	saved := undoMark(t, s, "client", a)
 	path := "/api/documents/doc/annotations/" + saved.ID
-	if w := undoRequest(t, s, "client", "PATCH", path, map[string]any{"note": "新笔记"}); w.Code != 200 {
+	if w := undoRequest(t, s, "client", "PATCH", path, map[string]any{"baseNote": saved.Note, "note": "新笔记"}); w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
 	// Card moves carry no undo session and do not invalidate the note edit.
