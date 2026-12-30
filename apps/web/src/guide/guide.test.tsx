@@ -474,12 +474,32 @@ describe("guide host", () => {
       .mockReturnValue({ opener: null } as Window);
     await act(async () => button("去 GitHub 点 Star").click());
     expect(open).toHaveBeenCalledWith(
-      "https://github.com/cynicalight/NeoRead",
+      "https://github.com/zwplus/NeoRead",
       "_blank",
     );
     expect(api.saveGuidePreferences).toHaveBeenCalledWith({
       onboarded: true,
       seenVersion: version,
+    });
+  });
+
+  it("opens the Plus repository for Star on desktop after an update", async () => {
+    vi.mocked(api.guidePreferences).mockResolvedValue({
+      onboarded: true,
+      seenVersion: "0.15.3",
+    });
+    const openExternal = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("neoreadDesktop", { openExternal });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    await render(false, "0.15.4");
+    await act(async () => button("去 GitHub 点 Star").click());
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(
+      "https://github.com/zwplus/NeoRead",
+    );
+    expect(open).not.toHaveBeenCalled();
+    expect(api.saveGuidePreferences).toHaveBeenCalledWith({
+      onboarded: true,
+      seenVersion: "0.15.4",
     });
   });
 

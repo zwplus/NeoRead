@@ -236,8 +236,11 @@ export function ReleaseNotesDialog({
   onShowTopic: (topic: string) => void;
 }) {
   const [opening, setOpening] = useState(false);
-  const visitGitHub = async (issues: boolean) => {
-    const url = `https://github.com/cynicalight/NeoRead${issues ? "/issues/new/choose" : ""}`;
+  const visitGitHub = async (action: "star" | "issue") => {
+    const url =
+      action === "star"
+        ? "https://github.com/zwplus/NeoRead"
+        : "https://github.com/cynicalight/NeoRead/issues/new/choose";
     setOpening(true);
     try {
       if (window.neoreadDesktop?.openExternal) {
@@ -298,7 +301,7 @@ export function ReleaseNotesDialog({
           )}
           <p className="text-sm leading-6 text-muted-foreground">
             {t(
-              "如果 NeoRead 对你有帮助，欢迎在 GitHub 点个 Star。遇到问题或有建议，也欢迎提交 Issue。",
+              "如果 NeoRead Plus 对你有帮助，欢迎在 GitHub 点个 Star。你也可以前往上游项目提交 Issue。",
             )}
           </p>
         </ScrollArea>
@@ -306,7 +309,7 @@ export function ReleaseNotesDialog({
           <Button
             autoFocus
             disabled={opening}
-            onClick={() => void visitGitHub(false)}
+            onClick={() => void visitGitHub("star")}
           >
             <Star />
             {t("去 GitHub 点 Star")}
@@ -314,7 +317,7 @@ export function ReleaseNotesDialog({
           <Button
             variant="outline"
             disabled={opening}
-            onClick={() => void visitGitHub(true)}
+            onClick={() => void visitGitHub("issue")}
           >
             <MessageSquare />
             {t("已点 Star，去提 Issue")}
