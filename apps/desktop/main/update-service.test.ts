@@ -250,6 +250,7 @@ it("installs the verified Windows update silently after NeoRead quits", async ()
     expect.any(String),
     expect.any(Function),
     expect.any(Function),
+    undefined,
   );
   expect(mocks.open).not.toHaveBeenCalled();
   expect(mocks.app.quit).toHaveBeenCalledTimes(1);
@@ -284,6 +285,7 @@ it("stages a signed Mac update silently and installs it on restart", async () =>
     "/test/user-data/updates",
     expect.any(Function),
     expect.any(Function),
+    undefined,
   );
   expect(mocks.stage).toHaveBeenCalledWith(
     expect.anything(),

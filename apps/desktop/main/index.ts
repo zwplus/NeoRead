@@ -976,7 +976,10 @@ app
               createdWindow.isDestroyed()
             )
               return;
-            const updates = await startUpdateService(createdWindow);
+            const updates = await startUpdateService(
+              createdWindow,
+              diagnostics?.record,
+            );
             if (
               quitting ||
               window !== createdWindow ||

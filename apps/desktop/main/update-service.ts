@@ -12,7 +12,10 @@ import {
 import { downloadUpdate, type DownloadProgress } from "./update-download";
 import type { UpdateProgress } from "../../../packages/neoread-core/src/update-progress";
 
-export async function startUpdateService(window: BrowserWindow) {
+export async function startUpdateService(
+  window: BrowserWindow,
+  record?: (event: string) => void,
+) {
   const directory = app.getPath("userData");
   const statePath = join(directory, "update-state.json");
   let state: UpdateState = {};
@@ -125,6 +128,7 @@ export async function startUpdateService(window: BrowserWindow) {
         join(directory, "updates"),
         request,
         track(update.version),
+        record,
       );
       try {
         if (!alive()) return true;
@@ -212,6 +216,7 @@ export async function startUpdateService(window: BrowserWindow) {
           join(directory, "updates"),
           request,
           track(result.update.version),
+          record,
         );
         if (!alive()) return;
         if (windows) {
