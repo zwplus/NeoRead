@@ -225,7 +225,7 @@ func TestAgentCLIFocusedEPUB(t *testing.T) {
 	}))
 	defer server.Close()
 	o := agentAPIOptions(t, server.URL)
-	o.Library, o.LibraryOut = "papers,books", filepath.Join(t.TempDir(), "library")
+	o.Library, o.LibraryOut = "papers,books", filepath.Join(testLibraryDir(t), "library")
 	o.FocusDocument, o.Href = "books:the-art-of-reading.epub", chapter+"#part"
 	o.Prompts = append(o.Prompts, "follow-up question")
 	o.Documents = []string{o.FocusDocument}
@@ -381,7 +381,7 @@ func TestAgentCLIWebImport(t *testing.T) {
 	o.Permission = workFullAccess
 	o.ConfirmWorkspace = o.Workspace
 	o.Approval = "each"
-	o.LibraryOut = filepath.Join(t.TempDir(), "out")
+	o.LibraryOut = filepath.Join(testLibraryDir(t), "out")
 	o.SearchProvider = "deepseek"
 	o.SearchURL = upstream.URL
 	o.SearchKey = searchKey
@@ -472,7 +472,7 @@ func TestAgentCLIWorkbenchInputs(t *testing.T) {
 	}
 	o.APIVision = true
 	o.Prompts = []string{"first question", "follow up"}
-	o.LibraryOut = filepath.Join(t.TempDir(), "conversation")
+	o.LibraryOut = filepath.Join(testLibraryDir(t), "conversation")
 	var out bytes.Buffer
 	if err := RunAgent(t.Context(), o, "", &out, nil); err != nil {
 		t.Fatal(err)

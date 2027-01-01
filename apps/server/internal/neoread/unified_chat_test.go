@@ -70,7 +70,10 @@ func TestUnifiedChatFocusChangesAndSharedArtifacts(t *testing.T) {
 		call := calls.Add(1)
 		// Verify the final provider payload, including the turn that clears focus.
 		system, _ := body.Messages[0].Content.(string)
+		// Embedded CRLF is escaped in the JSON history. Count the complete
+		// first line without its platform-specific line terminator.
 		identity, _, _ := strings.Cut(chatInstructions, "\n")
+		identity = strings.TrimSuffix(identity, "\r")
 		if body.Messages[0].Role != "system" || !strings.Contains(system, chatInstructions) || strings.Count(all, identity) != 1 {
 			t.Errorf("turn %d: assistant rules missing or duplicated in the message history", call)
 		}

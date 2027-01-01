@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -124,7 +125,10 @@ func TestWorkTrustPiCatalogAndChatRoundTrip(t *testing.T) {
 	if err := os.WriteFile(external, []byte("external-data"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	const shell, cmd = "bash", "printf %s shell-ok > proof.txt"
+	shell, cmd := "bash", "printf %s shell-ok > proof.txt"
+	if runtime.GOOS == "windows" {
+		shell, cmd = "powershell", "Set-Content -LiteralPath proof.txt -Value shell-ok -NoNewline -Encoding Ascii"
+	}
 	var step atomic.Int32
 	catalogs := make(chan []string, 2)
 	model := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

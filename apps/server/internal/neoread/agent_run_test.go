@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -124,7 +125,7 @@ func TestAgentCLIMultiTurn(t *testing.T) {
 	o := agentAPIOptions(t, upstream.URL)
 	o.Protocol = "responses"
 	o.Prompts = []string{"question-1", "question-2", "question-3"}
-	o.LibraryOut = filepath.Join(t.TempDir(), "saved")
+	o.LibraryOut = filepath.Join(testLibraryDir(t), "saved")
 	var out bytes.Buffer
 	if err := RunAgent(t.Context(), o, "", &out, nil); err != nil {
 		t.Fatal(err, out.String())
@@ -231,7 +232,7 @@ func TestAgentCLIImportRequiresApprovalAndDeduplicates(t *testing.T) {
 		t.Fatal("implicit native authorization")
 	}
 	o.ConfirmWorkspace = o.Workspace
-	o.LibraryOut = filepath.Join(t.TempDir(), "library")
+	o.LibraryOut = filepath.Join(testLibraryDir(t), "library")
 	approvals := 0
 	if err := RunAgent(t.Context(), o, "", &out, func(_ context.Context, question string, canRemember bool) string {
 		approvals++
@@ -303,7 +304,7 @@ func TestAgentCLITemporaryWorkspace(t *testing.T) {
 	defer server.Close()
 	o := agentAPIOptions(t, server.URL)
 	o.Permission, o.Workspace = workDefault, ""
-	o.LibraryOut = filepath.Join(t.TempDir(), "library")
+	o.LibraryOut = filepath.Join(testLibraryDir(t), "library")
 	var out bytes.Buffer
 	if err := RunAgent(t.Context(), o, "", &out, nil); err != nil {
 		t.Fatal(err)
@@ -375,7 +376,11 @@ func TestAgentCLIDenialPreventsNativeExecution(t *testing.T) {
 	var calls atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if calls.Add(1) == 1 {
-			writeToolReply(w, "bash", `{"command":"printf blocked > denied.txt"}`)
+			name, command := "bash", "printf blocked > denied.txt"
+			if runtime.GOOS == "windows" {
+				name, command = "powershell", "Set-Content -LiteralPath denied.txt -Value blocked"
+			}
+			writeToolReply(w, name, jsonText(map[string]string{"command": command}))
 			return
 		}
 		writeAPIReply(w, "blocked")
