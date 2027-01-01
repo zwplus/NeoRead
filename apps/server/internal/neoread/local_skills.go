@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -129,10 +130,19 @@ func (s *Server) scanLocalSkillSource(ctx context.Context, root, source string, 
 		if ctx.Err() != nil {
 			return true
 		}
+		skillDir := filepath.Join(root, entry.Name())
 		if !entry.IsDir() && entry.Type()&os.ModeSymlink == 0 {
-			continue
+			// NTFS junctions are irregular name-surrogate reparse points.
+			if runtime.GOOS != "windows" || entry.Type()&os.ModeIrregular == 0 {
+				continue
+			}
+			target, err := os.Readlink(skillDir)
+			if err != nil || !filepath.IsAbs(target) {
+				continue
+			}
+			skillDir = target
 		}
-		data, reason := readSkillFile(filepath.Join(root, entry.Name(), skillFilename))
+		data, reason := readSkillFile(filepath.Join(skillDir, skillFilename))
 		if reason != "" {
 			if reason != "missing" {
 				skip(reason)

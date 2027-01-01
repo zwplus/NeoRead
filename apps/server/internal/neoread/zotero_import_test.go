@@ -1,6 +1,8 @@
 package neoread
 
 import (
+	"neoread.local/server/internal/testutil"
+
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -18,7 +20,7 @@ import (
 // Zotero library is needed or modified by these tests.
 func zoteroFixture(t *testing.T) (string, *sql.DB) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testLibraryDir(t)
 	db, err := sql.Open("sqlite", filepath.Join(dir, "zotero.sqlite"))
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +172,7 @@ func TestZoteroMissingDeletedAndLinkedAttachments(t *testing.T) {
 	if len(scan.Entries) != 3 || scan.Entries[1].Issue == "" || scan.Entries[2].Issue == "" {
 		t.Fatalf("missing entries: %+v", scan.Entries)
 	}
-	base := t.TempDir()
+	base := testLibraryDir(t)
 	if err := os.WriteFile(filepath.Join(base, "linked.pdf"), testPDF(1), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -238,10 +240,10 @@ func TestZoteroPathsAndPreviewLifecycle(t *testing.T) {
 	}
 	dir, _ := zoteroFixture(t)
 	entry := mustScanZotero(t, dir).Entries[0]
-	outside := filepath.Join(t.TempDir(), "outside.pdf")
+	outside := filepath.Join(testLibraryDir(t), "outside.pdf")
 	os.WriteFile(outside, testPDF(1), 0600)
 	os.Remove(entry.path)
-	if err := os.Symlink(outside, entry.path); err != nil {
+	if err := testutil.Link(outside, entry.path); err != nil {
 		t.Fatal(err)
 	}
 	s := testServer(t)

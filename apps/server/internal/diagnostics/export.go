@@ -12,6 +12,11 @@ import (
 	"time"
 )
 
+func isRedirect(path string) bool {
+	_, err := os.Readlink(path)
+	return err == nil
+}
+
 type Entry struct {
 	Name     string `json:"name"`
 	Bytes    int64  `json:"bytes"`
@@ -72,7 +77,8 @@ func (s *Store) Export(out io.Writer, library string, environment, settings any)
 				continue
 			}
 			name := prefix + e.Name()
-			if e.Type()&os.ModeSymlink != 0 {
+			// Go 1.23+ reports NTFS junctions as irregular, not symlinks.
+			if e.Type()&os.ModeSymlink != 0 || (runtime.GOOS == "windows" && e.Type()&os.ModeIrregular != 0 && isRedirect(filepath.Join(directory, e.Name()))) {
 				manifest.Missing = append(manifest.Missing, name+": symlink skipped")
 				continue
 			}

@@ -1,6 +1,8 @@
 package neoread
 
 import (
+	"neoread.local/server/internal/testutil"
+
 	"bytes"
 	"context"
 	"encoding/json"
@@ -113,7 +115,7 @@ func TestZoteroLinkedBaseMatchesLibrary(t *testing.T) {
 		t.Fatal("unrelated library accepted")
 	}
 	alias := filepath.Join(root, "library-alias")
-	if err := os.Symlink(directory, alias); err != nil {
+	if err := testutil.Link(directory, alias); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := zoteroLinkedBaseFromProfiles(alias, t.TempDir(), []string{matching}); err != nil || got != resolvedBase {

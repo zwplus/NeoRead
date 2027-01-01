@@ -1,6 +1,8 @@
 package diagnostics
 
 import (
+	"neoread.local/server/internal/testutil"
+
 	"archive/zip"
 	"bytes"
 	"encoding/json"
@@ -29,7 +31,9 @@ func TestRedactionAndFullExport(t *testing.T) {
 	os.WriteFile(filepath.Join(legacy, "old.txt"), []byte("failed p1-b1: protocol\n=== attempt 1: 0 saved\n--- raw output ---\nPRIVATE DOCUMENT\n=== attempt 2: 0 saved\n--- raw output ---\nPRIVATE TRANSLATION\n"), 0600)
 	outside := filepath.Join(dir, "credentials")
 	os.WriteFile(outside, []byte("OUTSIDE SECRET"), 0600)
-	os.Symlink(outside, filepath.Join(logs.Dir, "server-linked.log"))
+	if err := testutil.Link(outside, filepath.Join(logs.Dir, "server-linked.log")); err != nil {
+		t.Fatal(err)
+	}
 	os.WriteFile(filepath.Join(dir, "library", "zotero.sqlite"), []byte("PRIVATE DATABASE"), 0600)
 	var buffer bytes.Buffer
 	if err := logs.Export(&buffer, filepath.Join(dir, "library"), nil, map[string]any{"apiKey": "private-setting", "appearance": "dark"}); err != nil {
@@ -52,7 +56,7 @@ func TestRedactionAndFullExport(t *testing.T) {
 		foundLegacy = foundLegacy || strings.HasPrefix(file.Name, "legacy/")
 		if file.Name == "manifest.json" {
 			var m Manifest
-			if json.Unmarshal(b, &m) != nil || len(m.Missing) != 1 {
+			if json.Unmarshal(b, &m) != nil || len(m.Missing) != 1 || m.Missing[0] != "logs/server-linked.log: symlink skipped" {
 				t.Fatalf("manifest %s", b)
 			}
 		}

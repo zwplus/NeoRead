@@ -1,6 +1,8 @@
 package neoread
 
 import (
+	"neoread.local/server/internal/testutil"
+
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -37,7 +39,7 @@ func TestSealOriginalsSealsFilesButNotLinkTargets(t *testing.T) {
 	check(os.WriteFile(s.Store.File(stored), []byte("%PDF stored"), 0o600))
 	other := filepath.Join(t.TempDir(), "other.pdf")
 	check(os.WriteFile(other, []byte("%PDF other"), 0o600))
-	check(os.Symlink(other, s.Store.File(linked)))
+	check(testutil.Link(other, s.Store.File(linked)))
 
 	s.sealOriginals(t.Context())
 

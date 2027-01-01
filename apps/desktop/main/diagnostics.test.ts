@@ -170,7 +170,13 @@ it("exports all retained sessions and levels without any running server, excludi
   );
   const privateFile = join(root, "credentials");
   writeFileSync(privateFile, "OUTSIDE-SECRET");
-  symlinkSync(privateFile, join(logs.directory, "server-symlink.log"));
+  const link = join(logs.directory, "server-symlink.log");
+  try {
+    symlinkSync(privateFile, link);
+  } catch (error) {
+    if (process.platform !== "win32" || (error as NodeJS.ErrnoException).code !== "EPERM") throw error;
+    symlinkSync(root, link, "junction");
+  }
   const legacy = join(
     root,
     "library",

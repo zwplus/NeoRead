@@ -1,6 +1,8 @@
 package neoread
 
 import (
+	"neoread.local/server/internal/testutil"
+
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -42,11 +44,11 @@ func TestWorkbenchFileArtifactsSurviveContinue(t *testing.T) {
 		}},
 		{name: "missing", failure: errWorkbenchArtifactMissing, replace: os.Remove},
 		{name: "symlink", failure: errWorkbenchArtifactMissing, replace: func(filename string) error {
-			target := filename + ".same"
+			target := filepath.Join(t.TempDir(), filepath.Base(filename))
 			if err := os.Rename(filename, target); err != nil {
 				return err
 			}
-			return os.Symlink(filepath.Base(target), filename)
+			return testutil.Link(target, filename)
 		}},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {

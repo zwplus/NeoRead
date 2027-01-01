@@ -3,11 +3,11 @@ package neoread
 import (
 	"bytes"
 	"encoding/json"
+	"neoread.local/server/internal/testutil"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 )
@@ -47,14 +47,30 @@ func TestBlockImageAuthorizationAndBoundaries(t *testing.T) {
 		t.Fatal("path accepted")
 	}
 	external := filepath.Join(t.TempDir(), "outside.png")
-	os.WriteFile(external, data, 0600)
-	asset := filepath.Join(s.analysisDir("doc"), "assets", "p1-b1.png")
-	os.Remove(asset)
-	if err := os.Symlink(external, asset); err != nil {
-		if runtime.GOOS == "windows" && os.IsPermission(err) {
-			t.Skip("symlink creation requires Windows privilege")
-		}
+	if err := os.WriteFile(external, data, 0600); err != nil {
 		t.Fatal(err)
+	}
+	asset := filepath.Join(s.analysisDir("doc"), "assets", "p1-b1.png")
+	if err := os.Remove(asset); err != nil {
+		t.Fatal(err)
+	}
+	err := os.Symlink(external, asset)
+	if testutil.NeedsJunction(err) {
+		// Redirect the parent so the original request resolves to a real
+		// file with the same name and bytes outside the analysis directory.
+		if err := os.Rename(external, filepath.Join(filepath.Dir(external), filepath.Base(asset))); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Dir(asset)); err != nil {
+			t.Fatal(err)
+		}
+		err = testutil.Link(filepath.Dir(external), filepath.Dir(asset))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(asset); err != nil || !bytes.Equal(b, data) {
+		t.Fatal("broken fixture", err)
 	}
 	if _, _, err := s.readBlockImage("doc", "p1-b1"); err == nil {
 		t.Fatal("symlink escaped analysis root")

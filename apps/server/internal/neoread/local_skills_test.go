@@ -1,6 +1,8 @@
 package neoread
 
 import (
+	"neoread.local/server/internal/testutil"
+
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -118,10 +120,25 @@ func TestLocalSkillsFollowLinks(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(location), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(target, location); err != nil {
-			if os.IsPermission(err) {
-				t.Skipf("cannot create symlink: %v", err)
+		err := os.Symlink(target, location)
+		if testutil.NeedsJunction(err) {
+			// Windows junctions redirect directories. Exercise the same resolved
+			// filename guard directly for a file with an unrelated basename.
+			if target == unrelated {
+				if _, reason := readSkillFile(target); reason != "unsafe_path" {
+					t.Fatal(reason)
+				}
+				return
+			} else if target == externalFile {
+				location = filepath.Dir(location)
+				if err := os.Remove(location); err != nil {
+					t.Fatal(err)
+				}
+				target = filepath.Dir(target)
 			}
+			err = testutil.Link(target, location)
+		}
+		if err != nil {
 			t.Fatal(err)
 		}
 	}
