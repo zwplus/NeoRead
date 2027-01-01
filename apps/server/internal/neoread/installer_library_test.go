@@ -21,7 +21,7 @@ func TestInstallLibraryActivatesCompleteCopy(t *testing.T) {
 	if err := replaceMigrationJSON(settings, map[string]string{"directory": source}); err != nil {
 		t.Fatal(err)
 	}
-	target := filepath.Join(t.TempDir(), "NeoRead Library 书库")
+	target := filepath.Join(testLibraryDir(t), "NeoRead Library 书库")
 	if err := InstallLibrary(source, target, profile, []string{"", filepath.Dir(source)}); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func TestInstallLibraryConvertsLegacyCopyWithCommittedWAL(t *testing.T) {
 	if _, err := db.Exec(`INSERT INTO settings VALUES('reader','legacy preferences')`); err != nil {
 		t.Fatal(err)
 	}
-	source := t.TempDir()
+	source := testLibraryDir(t)
 	originalDB := map[string][]byte{}
 	for _, name := range []string{"reader.sqlite", "reader.sqlite-wal"} {
 		originalDB[name] = installFile(t, filepath.Join(live, name))
@@ -69,7 +69,7 @@ func TestInstallLibraryConvertsLegacyCopyWithCommittedWAL(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile := filepath.Join(t.TempDir(), "new profile")
-	target := filepath.Join(t.TempDir(), "NeoRead Library")
+	target := filepath.Join(testLibraryDir(t), "NeoRead Library")
 	if err := InstallLibrary(source, target, profile, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestInstallLibraryChecksPhysicalLocationAndSettingsLink(t *testing.T) {
 		t.Fatalf("accepted physical destination under a protected root: %v", err)
 	}
 	assertInstallPathMissing(t, target)
-	target = filepath.Join(t.TempDir(), "NeoRead Library")
+	target = filepath.Join(testLibraryDir(t), "NeoRead Library")
 	if err := InstallLibrary(source, target, filepath.Join(alias, "profile"), []string{protected}); err == nil || !strings.Contains(err.Error(), "安装目录") {
 		t.Fatalf("accepted a physical profile under a protected root: %v", err)
 	}
@@ -163,7 +163,7 @@ func TestInstallLibraryChecksPhysicalLocationAndSettingsLink(t *testing.T) {
 }
 
 func TestInstallLibraryPreservesLocationOnInvalidCopy(t *testing.T) {
-	source := t.TempDir()
+	source := testLibraryDir(t)
 	if err := os.WriteFile(filepath.Join(source, "neoread.sqlite"), []byte("not sqlite"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +173,7 @@ func TestInstallLibraryPreservesLocationOnInvalidCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	original := installFile(t, settings)
-	target := filepath.Join(t.TempDir(), "NeoRead Library")
+	target := filepath.Join(testLibraryDir(t), "NeoRead Library")
 	assertInstallerFailure(t, InstallLibrary(source, target, profile, nil), "verify", "invalid_library")
 	assertInstallPathMissing(t, target)
 	if !bytes.Equal(original, installFile(t, settings)) {
@@ -194,7 +194,7 @@ func TestInstallLibraryRefusesUnfinishedReaderMigration(t *testing.T) {
 	if err := replaceMigrationJSON(journal, record); err != nil {
 		t.Fatal(err)
 	}
-	target := filepath.Join(t.TempDir(), "NeoRead Library")
+	target := filepath.Join(testLibraryDir(t), "NeoRead Library")
 	err := InstallLibrary(source, target, profile, nil)
 	assertInstallerFailure(t, err, "profile_lock", "busy")
 	if !strings.Contains(err.Error(), "尚未完成") {
@@ -206,7 +206,7 @@ func TestInstallLibraryRefusesUnfinishedReaderMigration(t *testing.T) {
 
 func TestInstallLibraryRollsBackOnlyOwnedCopy(t *testing.T) {
 	source := migrationSource(t)
-	target := filepath.Join(t.TempDir(), "NeoRead Library")
+	target := filepath.Join(testLibraryDir(t), "NeoRead Library")
 	commitErr := errors.New("settings replacement failed")
 	err := copyLibrary(source, target, func(directory string) error {
 		for _, path := range []string{source, directory} {
@@ -253,7 +253,7 @@ func TestInstallLibraryClassifiesAdvisoryLocks(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			source := migrationSource(t)
 			profile := t.TempDir()
-			target := filepath.Join(t.TempDir(), "NeoRead Library")
+			target := filepath.Join(testLibraryDir(t), "NeoRead Library")
 			lockRoot := source
 			if tc.name == "profile" {
 				lockRoot = profile
@@ -310,7 +310,7 @@ func TestInstallerFailureClassifiesSQLiteFull(t *testing.T) {
 }
 
 func TestInstallerLogDirectorySeparatesProfileFromProtectedPaths(t *testing.T) {
-	source := t.TempDir()
+	source := testLibraryDir(t)
 	protected := t.TempDir()
 	profile := filepath.Join(t.TempDir(), "new profile")
 	physical, err := canonicalInstallPath(profile)

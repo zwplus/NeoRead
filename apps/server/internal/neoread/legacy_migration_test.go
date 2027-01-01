@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/gofrs/flock"
@@ -17,7 +18,7 @@ import (
 
 func legacyFixture(t *testing.T, external bool) (string, string, string) {
 	t.Helper()
-	parent, err := filepath.EvalSymlinks(t.TempDir())
+	parent, err := filepath.EvalSymlinks(testLibraryDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +109,7 @@ func TestReaderMigrationCopiesDefaultAndExternalOnce(t *testing.T) {
 	}
 }
 func TestReaderMigrationFreshAndExistingInstallAreTerminal(t *testing.T) {
-	root, _ := filepath.EvalSymlinks(t.TempDir())
+	root, _ := filepath.EvalSymlinks(testLibraryDir(t))
 	old, current := filepath.Join(root, "Reader"), filepath.Join(root, "NeoRead")
 	state, err := MigrateReaderData(old, current)
 	if err != nil || state.Status != "not-needed" {
@@ -274,7 +275,7 @@ func TestReaderCleanupKeepAndChangedSourceAreNeverRetried(t *testing.T) {
 	}
 }
 func TestReaderMigrationPreservesOtherMigrationRecords(t *testing.T) {
-	root, _ := filepath.EvalSymlinks(t.TempDir())
+	root, _ := filepath.EvalSymlinks(testLibraryDir(t))
 	current := filepath.Join(root, "NeoRead")
 	os.MkdirAll(current, 0700)
 	atomicMigrationJSON(filepath.Join(current, "migrations.json"), migrationFile{SchemaVersion: 1, Migrations: map[string]json.RawMessage{"future": json.RawMessage(`{"status":"completed"}`)}})
@@ -352,7 +353,7 @@ func TestReaderMigrationRefusesMissingOriginalFile(t *testing.T) {
 }
 func TestReaderMigrationRejectsSymlinks(t *testing.T) {
 	old, current, _ := legacyFixture(t, false)
-	if err := os.Symlink(t.TempDir(), filepath.Join(old, "library", "linked-data")); err != nil {
+	if err := os.Symlink(testLibraryDir(t), filepath.Join(old, "library", "linked-data")); err != nil {
 		t.Skip(err)
 	}
 	if _, err := MigrateReaderData(old, current); err == nil {
@@ -762,5 +763,49 @@ func TestReaderMigrationRejectsUnknownDigestVersion(t *testing.T) {
 	}
 	if _, err := MigrateReaderData(old, current); err == nil {
 		t.Fatal("accepted unknown hash policy")
+	}
+}
+
+func TestMigrationDigestWindowsSHMRetry(t *testing.T) {
+	for _, tc := range []struct {
+		platform, name string
+		cause          error
+		recover        bool
+		scans          int
+	}{
+		{"windows", "READER.SQLITE-SHM.tmp", syscall.Errno(32), true, 2},
+		{"windows", "neoread.sqlite-shm.tmp", os.ErrNotExist, true, 2},
+		{"windows", "reader.sqlite-shm.tmp", syscall.Errno(32), false, 4},
+		{"windows", "reader.sqlite-shm.tmp", os.ErrPermission, false, 1},
+		{"windows", "READER.SQLITE-WAL.tmp", os.ErrNotExist, true, 2},
+		{"windows", "neoread.sqlite-wal.tmp", syscall.Errno(32), true, 2},
+		{"windows", "reader.sqlite-wal", os.ErrNotExist, false, 1},
+		{"windows", "neoread.sqlite-shm", os.ErrNotExist, false, 1},
+		{"linux", "reader.sqlite-shm.tmp", os.ErrNotExist, false, 1},
+	} {
+		scans := 0
+		failure := &os.PathError{Op: "open", Path: tc.name, Err: tc.cause}
+		digest, size, err := digestWithSQLiteRetry(tc.platform, func() (string, int64, error) {
+			scans++
+			if tc.recover && scans > 1 {
+				return "complete", 42, nil
+			}
+			return "", 12, failure
+		})
+		if scans != tc.scans || (tc.recover && (err != nil || digest != "complete" || size != 42)) || (!tc.recover && err != failure) {
+			t.Fatalf("%+v: scans=%d digest=%q bytes=%d err=%v", tc, scans, digest, size, err)
+		}
+	}
+	root := testLibraryDir(t)
+	before, _, err := treeDigest(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "reader.sqlite-shm.tmp"), []byte("retained"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	after, size, err := treeDigest(root)
+	if err != nil || before == after || size != 8 {
+		t.Fatal("stable temporary file missing from digest", size, err)
 	}
 }

@@ -12,7 +12,7 @@ import (
 
 func migrationSource(t *testing.T) string {
 	t.Helper()
-	root := filepath.Join(t.TempDir(), "source")
+	root := filepath.Join(testLibraryDir(t), "source")
 	s, err := OpenStore(root)
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func migrationSource(t *testing.T) string {
 }
 func TestCopyLibraryPreservesSourceAndDatabase(t *testing.T) {
 	source := migrationSource(t)
-	target := filepath.Join(t.TempDir(), "新书库 # &")
+	target := filepath.Join(testLibraryDir(t), "新书库 # &")
 	if err := CopyLibrary(source, target); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestCopyLibraryRejectsQuestionMarkPathsBeforeCopying(t *testing.T) {
 	source := migrationSource(t)
 	for _, relative := range []string{"NeoRead?Library", filepath.Join("parent?question", "NeoRead Library")} {
 		t.Run(relative, func(t *testing.T) {
-			target := filepath.Join(t.TempDir(), relative)
+			target := filepath.Join(testLibraryDir(t), relative)
 			if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
 				t.Fatal(err)
 			}
@@ -132,7 +132,7 @@ func TestCopyLibraryRejectsQuestionMarkPathsBeforeCopying(t *testing.T) {
 
 func TestCopyLibraryWaitsForSourceLock(t *testing.T) {
 	source := migrationSource(t)
-	target := filepath.Join(t.TempDir(), "target")
+	target := filepath.Join(testLibraryDir(t), "target")
 	unlock, err := LockLibrary(source)
 	if err != nil {
 		t.Fatal(err)
@@ -151,7 +151,7 @@ func TestCopyLibraryRejectsLinksAndCleansPartialCopy(t *testing.T) {
 	if err := os.Symlink(external, filepath.Join(source, "linked")); err != nil {
 		t.Skip(err)
 	}
-	target := filepath.Join(t.TempDir(), "target")
+	target := filepath.Join(testLibraryDir(t), "target")
 	assertInstallerFailure(t, CopyLibrary(source, target), "copy", "unsafe_location")
 	if _, err := os.Stat(target); !os.IsNotExist(err) {
 		t.Fatalf("left partial target: %v", err)
@@ -162,8 +162,8 @@ func TestCopyLibraryRejectsLinksAndCleansPartialCopy(t *testing.T) {
 }
 func TestCopyLibraryRejectsMissingOrInvalidDatabase(t *testing.T) {
 	for _, data := range []string{"", "not sqlite"} {
-		source := t.TempDir()
-		target := filepath.Join(t.TempDir(), "target")
+		source := testLibraryDir(t)
+		target := filepath.Join(testLibraryDir(t), "target")
 		stage := "preflight"
 		if data != "" {
 			stage = "verify"
@@ -179,8 +179,8 @@ func TestCopyLibraryRejectsMissingOrInvalidDatabase(t *testing.T) {
 }
 
 func TestCopyLibraryRejectsEmptySQLiteFile(t *testing.T) {
-	source := t.TempDir()
-	target := filepath.Join(t.TempDir(), "target")
+	source := testLibraryDir(t)
+	target := filepath.Join(testLibraryDir(t), "target")
 	if err := os.WriteFile(filepath.Join(source, "neoread.sqlite"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestCopyLibraryRecoversCommittedWAL(t *testing.T) {
 	if _, err := s.DB.Exec("UPDATE document_notes SET body='Committed in WAL'"); err != nil {
 		t.Fatal(err)
 	}
-	source := t.TempDir()
+	source := testLibraryDir(t)
 	for _, name := range []string{"neoread.sqlite", "neoread.sqlite-wal"} {
 		data, err := os.ReadFile(filepath.Join(live, name))
 		if err != nil {
@@ -208,7 +208,7 @@ func TestCopyLibraryRecoversCommittedWAL(t *testing.T) {
 		}
 	}
 	s.DB.Close()
-	target := filepath.Join(t.TempDir(), "target")
+	target := filepath.Join(testLibraryDir(t), "target")
 	if err := CopyLibrary(source, target); err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestCopyLibraryPreservesCorpusOverviewAndReferences(t *testing.T) {
 			if err := s.Store.DB.Close(); err != nil {
 				t.Fatal(err)
 			}
-			target := filepath.Join(t.TempDir(), "moved library")
+			target := filepath.Join(testLibraryDir(t), "moved library")
 			if err := CopyLibrary(source, target); err != nil {
 				t.Fatal(err)
 			}

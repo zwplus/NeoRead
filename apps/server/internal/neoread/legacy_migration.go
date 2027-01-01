@@ -277,6 +277,38 @@ func treeDigestWithPolicy(root string, excluded func(string) bool) (string, int6
 // An empty path omits a newly created runtime file. The byte stream for all
 // ordinary files/directories is identical to the version-zero journal format.
 func treeDigestWithOverrides(root string, excluded func(string) bool, overrides map[string]string) (string, int64, error) {
+	return digestWithSQLiteRetry(runtime.GOOS, func() (string, int64, error) {
+		return digestTreeOnce(root, excluded, overrides)
+	})
+}
+
+// On Windows, closing SQLite can briefly leave a delete-pending WAL or SHM
+// temporary file between ReadDir and Open. Restart the entire digest with
+// a new listing and hash. Never omit a file or accept a partial result.
+func digestWithSQLiteRetry(platform string, scan func() (string, int64, error)) (string, int64, error) {
+	for attempt := 0; ; attempt++ {
+		digest, size, err := scan()
+		if attempt >= 3 || !transientSQLiteFile(platform, err) {
+			return digest, size, err
+		}
+		time.Sleep((5 * time.Millisecond) << attempt)
+	}
+}
+
+func transientSQLiteFile(platform string, err error) bool {
+	var pathErr *os.PathError
+	if platform != "windows" || !errors.As(err, &pathErr) || !(errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.Errno(32))) {
+		return false
+	}
+	name := filepath.Base(pathErr.Path)
+	switch strings.ToLower(name) {
+	case "reader.sqlite-shm.tmp", "neoread.sqlite-shm.tmp", "reader.sqlite-wal.tmp", "neoread.sqlite-wal.tmp":
+		return true
+	}
+	return false
+}
+
+func digestTreeOnce(root string, excluded func(string) bool, overrides map[string]string) (string, int64, error) {
 	hash := sha256.New()
 	var size int64
 	entries, err := os.ReadDir(root)
@@ -349,9 +381,29 @@ func treeDigestWithOverrides(root string, excluded func(string) bool, overrides 
 	return hex.EncodeToString(hash.Sum(nil)), size, nil
 }
 func copyMigrationTree(source, target string, excluded func(string) bool) error {
-	if err := os.Mkdir(target, 0700); err != nil {
-		return err
+	// The listing can change again between fingerprinting and copying.
+	// Only discard a partial staging directory created by this call. The
+	// caller still compares the completed copy against the original hash.
+	for attempt := 0; ; attempt++ {
+		if err := os.Mkdir(target, 0700); err != nil {
+			return err
+		}
+		created, err := os.Lstat(target)
+		if err != nil {
+			return err
+		}
+		err = copyMigrationTreeOnce(source, target, excluded)
+		if attempt >= 3 || !transientSQLiteFile(runtime.GOOS, err) {
+			return err
+		}
+		if cleanErr := removeCreatedLibrary(target, created); cleanErr != nil {
+			return cleanErr
+		}
+		time.Sleep(5 * time.Millisecond << attempt)
 	}
+}
+
+func copyMigrationTreeOnce(source, target string, excluded func(string) bool) error {
 	return filepath.WalkDir(source, func(path string, e fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -834,7 +886,7 @@ func MigrateReaderData(source, target string) (result *ReaderMigration, failure 
 			if pathExists(state.Library) {
 				return nil, migrationErrorf("target_conflict", "目标书库已存在，未覆盖")
 			}
-			if err = os.Rename(staged, state.Library); err != nil {
+			if err = activateMigrationEntry(staged, state.Library); err != nil {
 				return nil, err
 			}
 			if err = syncMigrationDirectory(filepath.Dir(state.Library)); err != nil {
@@ -868,7 +920,7 @@ func MigrateReaderData(source, target string) (result *ReaderMigration, failure 
 			if err = os.MkdirAll(filepath.Dir(to), 0700); err != nil {
 				return nil, err
 			}
-			if err = os.Rename(from, to); err != nil {
+			if err = activateMigrationEntry(from, to); err != nil {
 				return nil, err
 			}
 		}

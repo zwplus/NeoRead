@@ -237,7 +237,7 @@ func removeReaderBusinessData(source string, state *ReaderMigration, expectedHas
 	if hash != expectedHash {
 		return fail(migrationErrorf("source_changed", "旧阅读数据在清理期间发生变化，未删除"))
 	}
-	if err := os.RemoveAll(quarantine); err != nil {
+	if err := finishMigrationRemoval(quarantine, os.RemoveAll(quarantine)); err != nil {
 		return fmt.Errorf("部分旧数据仍在 %s，请手动处理：%w", quarantine, err)
 	}
 	_ = os.Remove(source)

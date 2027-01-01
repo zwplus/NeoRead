@@ -187,7 +187,7 @@ func TestReaderCleanupDiagnosticPrivacy(t *testing.T) {
 }
 
 func TestReaderCleanupRuntimeSnapshotAndHashFormat(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	if err := os.Mkdir(filepath.Join(root, "a"), 0700); err != nil {
 		t.Fatal(err)
 	}

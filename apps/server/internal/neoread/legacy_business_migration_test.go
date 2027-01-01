@@ -152,7 +152,7 @@ func TestReaderMigrationSelectsNestedLibraryWithoutItsSiblings(t *testing.T) {
 
 func TestReaderMigrationDoesNotTraverseUnselectedProfileLinks(t *testing.T) {
 	old, current, _ := legacyFixture(t, false)
-	outside := t.TempDir()
+	outside := testLibraryDir(t)
 	if err := os.WriteFile(filepath.Join(outside, "private.txt"), []byte("untouched"), 0600); err != nil {
 		t.Fatal(err)
 	}

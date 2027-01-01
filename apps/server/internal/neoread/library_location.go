@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 )
 
 // CopyLibrary runs after the desktop server exits. The source remains a backup;
@@ -20,7 +21,21 @@ func CopyLibrary(source, destination string) error {
 }
 
 // activate is installer-only. Keep both libraries locked until it commits.
-func copyLibrary(source, destination string, activate func(string) error) (err error) {
+func copyLibrary(source, destination string, activate func(string) error) error {
+	for attempt := 0; ; attempt++ {
+		err := copyLibraryOnce(source, destination, activate)
+		// Restart only a failed copy after the owned target was rolled back.
+		// Reacquire both locks and repeat all preflight checks. Never replay
+		// activation or overwrite an existing or replaced destination.
+		stage, _ := InstallerFailure(err)
+		if attempt >= 3 || stage != string(installCopy) || !transientSQLiteFile(runtime.GOOS, err) || pathExists(destination) {
+			return err
+		}
+		time.Sleep(5 * time.Millisecond << attempt)
+	}
+}
+
+func copyLibraryOnce(source, destination string, activate func(string) error) (err error) {
 	// Fingerprints use the paths passed to the running Store. Keep their spelling
 	// even when symlinks are resolved below for overlap checks and safe copying.
 	sourceRoot, err := filepath.Abs(source)
@@ -199,7 +214,7 @@ func removeCreatedLibrary(path string, created os.FileInfo) error {
 	if !current.IsDir() || !os.SameFile(created, current) {
 		return fmt.Errorf("目录已更换，未移除：%s", path)
 	}
-	return os.RemoveAll(path)
+	return finishMigrationRemoval(path, os.RemoveAll(path))
 }
 
 func copyLibraryFile(source, destination string) error {
