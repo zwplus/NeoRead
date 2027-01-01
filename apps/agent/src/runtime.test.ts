@@ -5,7 +5,7 @@ import {
 } from "node:http";
 import { spawn, execFileSync } from "node:child_process";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createConnection, type Socket } from "node:net";
@@ -25,6 +25,23 @@ function start(input:{runId:string;[key:string]:unknown},method='turn/start'){
  const hello={method:'initialize',id:'init',params:{versions:[2],capabilities:['multiplex','checkpoints','history','approval','items']}};
  return JSON.stringify(hello)+'\n'+JSON.stringify({method,id:input.runId,params:{threadId:input.runId,turnId:input.runId,input}})+'\n';
 }
+// Acknowledge the real worker handshake before starting the account-operation
+// deadlines. Cold Node/SDK imports are bounded by the enclosing Vitest test.
+async function initializeAccountWorker(child: import("node:child_process").ChildProcessWithoutNullStreams, frames: string) {
+  const split = frames.indexOf("\n") + 1;
+  const lines = createInterface({ input: child.stdout });
+  try {
+    child.stdin.write(frames.slice(0, split));
+    const first = await lines[Symbol.asyncIterator]().next();
+    if (first.done) throw new Error("Worker exited before initialization");
+    expect(JSON.parse(first.value)).toMatchObject({ id: "init", result: { version: 2 } });
+  } finally {
+    lines.close();
+    child.stdout.resume();
+  }
+  child.stdin.write(frames.slice(split));
+}
+
 function decodeFrame(line:string){
  const {id,method,params,result,error}=JSON.parse(line);
  if(id==='init'){expect(result.version).toBe(2);return null}
@@ -2380,7 +2397,7 @@ test.each([200, 400])(
     );
     const child = spawn(
       process.execPath,
-      ["--import", preload, "dist/main.mjs"],
+      ["--import", pathToFileURL(preload).href, "dist/main.mjs"],
       { cwd: root },
     );
     const exited = once(child, "exit");
@@ -2393,7 +2410,7 @@ test.each([200, 400])(
     let callback: Promise<Response> | undefined;
     const diagnostics: any[] = [];
     try {
-      child.stdin.write(
+      await initializeAccountWorker(child,
         start({
             runId: "worker-login",
             connection: {
@@ -2503,8 +2520,15 @@ test.each([
           throw new Error("Unexpected fixture request");
         if (${JSON.stringify(mode)} === "cancel") {
           const { promise, reject } = Promise.withResolvers();
-          init.signal.addEventListener("abort", () => reject(new Error("fixture-secret")), {once:true});
-          process.kill(process.pid, "SIGINT");
+          init.signal.addEventListener("abort", () => {
+            process.stderr.write("quota-aborted\\n");
+            reject(new Error("fixture-secret"));
+          }, {once:true});
+          // On Windows process.kill(SIGINT) terminates without dispatching
+          // Node's signal handlers. Exercise the registered cancellation path.
+          if (process.platform === "win32") {
+            if (!process.emit("SIGINT")) throw new Error("missing SIGINT handler");
+          } else process.kill(process.pid, "SIGINT");
           await promise;
         }
         if (${JSON.stringify(mode)} === "redirect") throw new Error("redirect fixture-secret");
@@ -2516,16 +2540,16 @@ test.each([
     );
     const child = spawn(
       process.execPath,
-      ["--import", preload, "dist/main.mjs"],
+      ["--import", pathToFileURL(preload).href, "dist/main.mjs"],
       { cwd: root },
     );
-    const exited = once(child, "exit");
+    const exited = once(child, "close");
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk) => (stdout += chunk));
     child.stderr.on("data", (chunk) => (stderr += chunk));
     try {
-      child.stdin.write(
+      await initializeAccountWorker(child,
         start({
             runId: "fixture-quota",
             connection: { provider: "anthropic", authPath },
@@ -2559,6 +2583,7 @@ test.each([
             upstreamStatus: 401,
           });
         if (mode === "redirect") expect(events[0].errorCode).toBe("network");
+        if (mode === "cancel") expect(stderr).toContain("quota-aborted");
       }
     } finally {
       if (child.exitCode === null) child.kill("SIGKILL");

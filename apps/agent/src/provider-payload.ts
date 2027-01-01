@@ -26,7 +26,13 @@ export function providerPayload(
   value: unknown,
 ) {
   if (!input.payload || !value || typeof value !== "object") return value;
+  // Pi emits forward slashes even when the Windows host supplied a native path.
+  // Only strip the exact worker directory, never an arbitrary user-authored tag.
   const cwd = workDir ? `\n<cwd>\n${workDir}\n</cwd>` : "";
+  const withoutWorkerPath = (text: string) => {
+    const normalized = process.platform === "win32" ? cwd.replaceAll("\\", "/") : cwd;
+    return text.replace(cwd, "").replace(normalized, "").trimEnd();
+  };
   const payload: ProviderPayload = value;
   // GoogleGenAI's onPayload sees SDK parameters, before config is split
   // into wire-level generationConfig, systemInstruction and tools.
@@ -34,31 +40,29 @@ export function providerPayload(
     const config = payload.config;
     if (!config) throw new Error("Google 模型请求缺少配置");
     if (cwd && typeof config.systemInstruction === "string")
-      config.systemInstruction = config.systemInstruction
-        .replace(cwd, "")
-        .trimEnd();
+      config.systemInstruction = withoutWorkerPath(config.systemInstruction);
     delete config.thinkingConfig;
     delete config.maxOutputTokens;
     Object.assign(config, input.payload.generationConfig);
     return payload;
   }
   if (cwd && typeof payload.instructions === "string")
-    payload.instructions = payload.instructions.replace(cwd, "").trimEnd();
+    payload.instructions = withoutWorkerPath(payload.instructions);
   if (cwd) {
     for (const item of payload.messages ??
       (Array.isArray(payload.input) ? payload.input : [])) {
       if (item.role !== "system" && item.role !== "developer") continue;
       if (typeof item.content === "string")
-        item.content = item.content.replace(cwd, "").trimEnd();
+        item.content = withoutWorkerPath(item.content);
       else
         for (const part of item.content ?? []) {
           if (typeof part.text === "string")
-            part.text = part.text.replace(cwd, "").trimEnd();
+            part.text = withoutWorkerPath(part.text);
         }
     }
     for (const part of Array.isArray(payload.system) ? payload.system : []) {
       if (typeof part.text === "string")
-        part.text = part.text.replace(cwd, "").trimEnd();
+        part.text = withoutWorkerPath(part.text);
     }
   }
   for (const field of [
