@@ -10,7 +10,7 @@
 
 NeoRead Plus 是 [cynicalight/NeoRead](https://github.com/cynicalight/NeoRead) 的**非官方分支**，仅发布 **Windows x64** 安装包。Plus 有独立的安装目录、默认书库和更新渠道。请勿与原版共用书库。
 
-**安装与升级**　请从上方下载入口获取同一版本的 Windows 安装包和 `SHA256SUMS.txt`，核对 SHA-256。0.15.5 安装包未签名。旧版更新失败时，请保存编辑、退出 Plus、备份书库，再手动运行新安装包，沿用原 Plus 安装目录。
+**安装与升级**　请从上方下载入口获取同一版本的 Windows 安装包和 `SHA256SUMS.txt`，核对 SHA-256。0.15.6 安装包未签名。旧版更新失败时，请保存编辑、退出 Plus、备份书库，再手动运行新安装包，沿用原 Plus 安装目录。
 
 ## Plus 增加了什么
 

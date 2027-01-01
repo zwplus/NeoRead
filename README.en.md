@@ -10,7 +10,7 @@
 
 NeoRead Plus is an **unofficial fork** of [cynicalight/NeoRead](https://github.com/cynicalight/NeoRead) for **Windows x64**. It has its own installation directory, default library and update channel. Keep the two apps’ libraries separate.
 
-**Installing or upgrading** · Download the Windows installer and `SHA256SUMS.txt` from the same Plus release and verify the SHA-256 hash. The 0.15.5 installer is unsigned. If an older version fails to update, save your work, quit Plus, back up your library and run the installer manually in your existing Plus installation directory.
+**Installing or upgrading** · Download the Windows installer and `SHA256SUMS.txt` from the same Plus release and verify the SHA-256 hash. The 0.15.6 installer is unsigned. If an older version fails to update, save your work, quit Plus, back up your library and run the installer manually in your existing Plus installation directory.
 
 ## What Plus adds
 
