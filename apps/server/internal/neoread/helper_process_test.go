@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 )
@@ -17,6 +18,7 @@ func TestMain(m *testing.M) {
 		runMissingPageCorpusProcess()
 		os.Exit(0)
 	}
+	var bundleDir string
 	if piTestNodeErr == nil {
 		// Go-only suites never request a Pi worker and can run without pnpm install.
 		// The first test requesting the shared build may have changed its environment.
@@ -26,13 +28,25 @@ func TestMain(m *testing.M) {
 			if err != nil {
 				return "", err
 			}
-			build := exec.Command(piTestNode, "build.mjs")
+			worker := filepath.Join(root, "dist/main.mjs")
+			args := []string{"build.mjs"}
+			if runtime.GOOS == "windows" {
+				// Keep the product build for Vitest. For the many fresh Go
+				// workers, resolve the same JS dependencies once per run.
+				bundleDir, err = os.MkdirTemp("", "neoread-test-agent-")
+				if err != nil {
+					return "", err
+				}
+				worker = filepath.Join(bundleDir, "main.mjs")
+				args = []string{"build-test-worker.mjs", worker}
+			}
+			build := exec.Command(piTestNode, args...)
 			build.Dir = root
 			build.Env = baseEnv
 			if output, err := build.CombinedOutput(); err != nil {
 				return "", fmt.Errorf("build test Pi worker: %w\n%s", err, output)
 			}
-			return filepath.Join(root, "dist/main.mjs"), nil
+			return worker, nil
 		})
 		piRuntimePaths = func() (string, string, error) {
 			if worker := os.Getenv("NEOREAD_AGENT"); worker != "" {
@@ -51,6 +65,12 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	code := m.Run()
+	if bundleDir != "" {
+		if err := os.RemoveAll(bundleDir); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			code = 1
+		}
+	}
 	os.RemoveAll(documents)
 	os.Exit(code)
 }

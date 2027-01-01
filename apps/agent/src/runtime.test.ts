@@ -59,7 +59,27 @@ const testImage = {
   mimeType: "image/png",
   data: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAAMIM/4EAAB/uBfsL2WiLAAAAAElFTkSuQmCC",
 };
-beforeAll(() => execFileSync(process.execPath, ["build.mjs"], { cwd: root }));
+// Repeated RPC probes still get a fresh Node process per request sequence.
+// Other worker tests below continue to launch the production dist entry point.
+let responseEntry = "dist/main.mjs";
+beforeAll(async () => {
+  if (process.platform !== "win32") {
+    execFileSync(process.execPath, ["build.mjs"], { cwd: root });
+    return;
+  }
+  const directory = await mkdtemp(join(tmpdir(), "neoread-test-responses-"));
+  const cleanup = () => rm(directory, { recursive: true, force: true });
+  try {
+    responseEntry = join(directory, "main.mjs");
+    execFileSync(process.execPath, ["build-test-worker.mjs", responseEntry], {
+      cwd: root,
+    });
+    return cleanup;
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+});
 
 const requestFailures: unknown[] = [];
 afterEach(() => {
@@ -801,7 +821,7 @@ async function responseWorker(
   checkpointReply?: "reject" | "cancel",
   approve?: (event: {name:string;args:Record<string,unknown>}) => boolean,
 ) {
-  const child = spawn(process.execPath, ["dist/main.mjs"], { cwd: root });
+  const child = spawn(process.execPath, [responseEntry], { cwd: root });
   const events: any[] = [];
   let stderr = "";
   child.stderr.on("data", (chunk) => (stderr += chunk));
