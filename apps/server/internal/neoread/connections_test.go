@@ -35,7 +35,7 @@ func TestValidateAPIURL(t *testing.T) {
 }
 
 func TestConnectionSecretsAndFingerprint(t *testing.T) {
-	store, e := OpenStore(t.TempDir())
+	store, e := OpenStore(testLibraryDir(t))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -70,7 +70,7 @@ func TestConnectionSecretsAndFingerprint(t *testing.T) {
 }
 
 func TestModelBoundChecksSurviveUpgrade(t *testing.T) {
-	store, e := OpenStore(t.TempDir())
+	store, e := OpenStore(testLibraryDir(t))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -87,7 +87,7 @@ func TestModelBoundChecksSurviveUpgrade(t *testing.T) {
 }
 
 func TestConnectedBuiltInAgentServesWithoutCheck(t *testing.T) {
-	store, e := OpenStore(t.TempDir())
+	store, e := OpenStore(testLibraryDir(t))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -149,7 +149,7 @@ func TestFallbackAndCancellation(t *testing.T) {
 		writeAPIReply(w, "fallback answer")
 	}))
 	defer api.Close()
-	store, e := OpenStore(t.TempDir())
+	store, e := OpenStore(testLibraryDir(t))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -182,7 +182,7 @@ func TestFallbackAndCancellation(t *testing.T) {
 func TestSaveConfigRetainsUnavailableProviderEfforts(t *testing.T) {
 	for _, field := range []string{"efforts", "translationEfforts", "visionEfforts"} {
 		t.Run(field, func(t *testing.T) {
-			store, err := OpenStore(t.TempDir())
+			store, err := OpenStore(testLibraryDir(t))
 			if err != nil {
 				t.Fatal(err)
 			}

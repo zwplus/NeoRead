@@ -14,7 +14,7 @@ import (
 
 func endnoteFixture(t *testing.T) (string, *sql.DB) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testLibraryDir(t)
 	path := filepath.Join(dir, "Test.enl")
 	db, err := sql.Open("sqlite", path)
 	if err != nil {

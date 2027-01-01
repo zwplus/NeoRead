@@ -78,7 +78,7 @@ func assertLegacyChatRows(t *testing.T, db *sql.DB) {
 }
 
 func TestGlobalChatMigrationPreservesLegacyRowsOnDocumentPurge(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	old := legacyChatMigrationDB(t, root)
 	// This intentionally violated FK is unrelated to chat and must not be checked or repaired.
 	chatMigrationExec(t, old, `PRAGMA foreign_keys=OFF;
@@ -125,7 +125,7 @@ func TestGlobalChatMigrationPreservesLegacyRowsOnDocumentPurge(t *testing.T) {
 }
 
 func TestGlobalChatMigrationUnassignedHistoryAndProviderOwnership(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	db := legacyChatMigrationDB(t, root)
 	chatMigrationExec(t, db, `
  INSERT INTO documents(id,type,title,author,size,created_at,last_opened_at) VALUES
@@ -184,7 +184,7 @@ func TestGlobalChatMigrationUnassignedHistoryAndProviderOwnership(t *testing.T) 
 // The first workbench already supported NULL origins. Its cascading FKs must
 // change too, without conflating unowned sessions with reader sessions.
 func TestGlobalChatMigrationNullableOwnersAndMultipleFocuses(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	db, err := sql.Open("sqlite", filepath.Join(root, "neoread.sqlite"))
 	if err != nil {
 		t.Fatal(err)
@@ -273,7 +273,7 @@ func TestGlobalChatMigrationNullableOwnersAndMultipleFocuses(t *testing.T) {
 }
 
 func TestChatWorkPermissionMigrationRequiresMatchingLegacyTrust(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	db := legacyChatMigrationDB(t, root)
 	chatMigrationExec(t, db, `
 		CREATE TABLE chat_work_trust(session_id TEXT PRIMARY KEY REFERENCES chat_workspaces(session_id) ON DELETE CASCADE,directory TEXT NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('workspace-native','full-access')));
@@ -318,7 +318,7 @@ func TestChatWorkPermissionMigrationRequiresMatchingLegacyTrust(t *testing.T) {
 }
 
 func TestGlobalChatMigrationRollsBackOnReferencingTableViolation(t *testing.T) {
-	db := legacyChatMigrationDB(t, t.TempDir())
+	db := legacyChatMigrationDB(t, testLibraryDir(t))
 	chatMigrationExec(t, db, `PRAGMA foreign_keys=OFF;
  INSERT INTO chat_workspaces VALUES ('missing-session','/example/orphan');
  PRAGMA foreign_keys=ON;`)
@@ -339,7 +339,7 @@ func TestGlobalChatMigrationRollsBackOnReferencingTableViolation(t *testing.T) {
 }
 
 func TestGlobalChatRunRecoveryUsesNullableOwner(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	store, err := OpenStore(root)
 	if err != nil {
 		t.Fatal(err)

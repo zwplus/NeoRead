@@ -7,7 +7,7 @@ import (
 )
 
 func TestTagBoardsPersistAndDeleteIndependently(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	store, err := OpenStore(root)
 	if err != nil {
 		t.Fatal(err)

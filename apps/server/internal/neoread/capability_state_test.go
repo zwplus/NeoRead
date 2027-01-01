@@ -9,7 +9,7 @@ import (
 func TestRuntimeFailurePreservesVerifiedCapability(t *testing.T) {
 	for _, mode := range []string{"text", "vision", "canceled", "consumer", "new-model", "new-check", "fallback", "timeout", "network", "authentication", "model"} {
 		t.Run(mode, func(t *testing.T) {
-			store, err := OpenStore(t.TempDir())
+			store, err := OpenStore(testLibraryDir(t))
 			if err != nil {
 				t.Fatal(err)
 			}

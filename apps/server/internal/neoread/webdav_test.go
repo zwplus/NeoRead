@@ -22,7 +22,7 @@ import (
 // of this test's private store; never retry an assertion or a sync operation.
 func davTestServer(t *testing.T) *Server {
 	t.Helper()
-	root := filepath.Join(t.TempDir(), "isolated-library")
+	root := filepath.Join(testLibraryDir(t), "isolated-library")
 	store, err := OpenStore(root)
 	if err != nil {
 		t.Fatal(err)

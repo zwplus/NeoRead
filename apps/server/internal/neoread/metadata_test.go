@@ -129,7 +129,7 @@ func TestDocumentAnnotationCounts(t *testing.T) {
 	}
 }
 func TestReadingStatusMigration(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	db, err := sql.Open("sqlite", filepath.Join(root, "neoread.sqlite"))
 	if err != nil {
 		t.Fatal(err)

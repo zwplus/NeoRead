@@ -249,6 +249,7 @@ func TestWorkbenchAutomationDispatchSkipsBusyReuseSession(t *testing.T) {
 	const tasks = "/api/workbench/automations"
 	const sessions = "/api/chat-sessions"
 	calls := make(chan chan struct{})
+	shutdown := make(chan struct{})
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
 			respond(w, 200, map[string]any{"data": []any{map[string]string{"id": "test"}}})
@@ -257,18 +258,23 @@ func TestWorkbenchAutomationDispatchSkipsBusyReuseSession(t *testing.T) {
 		release := make(chan struct{})
 		select {
 		case calls <- release:
+		case <-shutdown:
+			return
 		case <-r.Context().Done():
 			return
 		}
 		select {
 		case <-release:
 			writeAPIReply(w, "模型已完成回答")
+		case <-shutdown:
+			return
 		case <-r.Context().Done():
 		}
 	}))
 	defer upstream.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer func() {
+		close(shutdown)
 		cancel()
 		s.workbenchAutomation.active.Wait()
 	}()

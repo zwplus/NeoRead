@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -12,13 +13,44 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
+
+// In addition to the sharing violation retried by testing.TempDir itself,
+// Windows may report ERROR_DIR_NOT_EMPTY while an unlink is pending.
+// Run after the server and database close. Persistent locks still fail.
+func testLibraryDir(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	if runtime.GOOS == "windows" {
+		t.Cleanup(func() {
+			for delay := time.Millisecond; ; delay *= 2 {
+				err := os.RemoveAll(dir)
+				if err == nil {
+					return
+				}
+				const (
+					sharingViolation  = syscall.Errno(32)
+					directoryNotEmpty = syscall.Errno(145)
+				)
+				if (!errors.Is(err, directoryNotEmpty) && !errors.Is(err, sharingViolation)) || delay > 128*time.Millisecond {
+					t.Errorf("clean test library %q: %v", dir, err)
+					return
+				}
+				time.Sleep(delay)
+			}
+		})
+	}
+	return dir
+}
 
 func testServer(t *testing.T) *Server {
 	t.Helper()
-	store, e := OpenStore(t.TempDir())
+	store, e := OpenStore(testLibraryDir(t))
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -372,7 +404,7 @@ func TestLocationValidation(t *testing.T) {
 	}
 }
 func TestStoreReopen(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	s, e := OpenStore(root)
 	if e != nil {
 		t.Fatal(e)
@@ -484,7 +516,7 @@ func TestWebAssetsKeepModuleMIMETypes(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	store, e := OpenStore(t.TempDir())
+	store, e := OpenStore(testLibraryDir(t))
 	if e != nil {
 		t.Fatal(e)
 	}

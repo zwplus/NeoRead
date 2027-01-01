@@ -8,7 +8,7 @@ import (
 )
 
 func TestStoppedOutputReloadsFromRunJournal(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	open := func(t *testing.T) *Server {
 		t.Helper()
 		store, err := OpenStore(root)

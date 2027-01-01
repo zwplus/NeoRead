@@ -173,7 +173,7 @@ func TestMoveDocumentBetweenLibraries(t *testing.T) {
 	}
 }
 func TestLibraryMigrationKeepsPapersTogether(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	db, err := sql.Open("sqlite", filepath.Join(root, "neoread.sqlite"))
 	if err != nil {
 		t.Fatal(err)

@@ -47,7 +47,7 @@ func TestJournalRankParsesCustomDatasetWithoutOfficialRanks(t *testing.T) {
 }
 
 func TestJournalRankConfigDefaultsAndNeverReturnsKey(t *testing.T) {
-	store, err := OpenStore(t.TempDir())
+	store, err := OpenStore(testLibraryDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestJournalRankRequestsRespectGlobalRateLimit(t *testing.T) {
 	previous := journalRankURL
 	journalRankURL = upstream.URL
 	defer func() { journalRankURL = previous }()
-	store, err := OpenStore(t.TempDir())
+	store, err := OpenStore(testLibraryDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestJournalRankRequestTimeoutStartsAfterRateWait(t *testing.T) {
 	previous := journalRankURL
 	journalRankURL = upstream.URL
 	defer func() { journalRankURL = previous }()
-	store, err := OpenStore(t.TempDir())
+	store, err := OpenStore(testLibraryDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestJournalRankEndpointCachesByVenueAndStopsWhenDisabled(t *testing.T) {
 	previous := journalRankURL
 	journalRankURL = upstream.URL
 	defer func() { journalRankURL = previous }()
-	store, err := OpenStore(t.TempDir())
+	store, err := OpenStore(testLibraryDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestJournalRankDecodesHTMLEntitiesInStoredVenue(t *testing.T) {
 	previous := journalRankURL
 	journalRankURL = upstream.URL
 	defer func() { journalRankURL = previous }()
-	store, err := OpenStore(t.TempDir())
+	store, err := OpenStore(testLibraryDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func TestJournalRankLive(t *testing.T) {
 	if key == "" {
 		t.Skip("set EASYSCHOLAR_SECRET_KEY for a small live contract check")
 	}
-	store, err := OpenStore(t.TempDir())
+	store, err := OpenStore(testLibraryDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}

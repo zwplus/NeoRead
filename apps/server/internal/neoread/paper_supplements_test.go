@@ -33,7 +33,7 @@ func checkParent(t *testing.T, s *Server, id, parent string) {
 	}
 }
 func TestSupplementLifecycle(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	open := func() *Server {
 		store, e := OpenStore(root)
 		if e != nil {
@@ -241,7 +241,7 @@ func TestSupplementDAV(t *testing.T) {
 func TestSupplementImportKeepsExisting(t *testing.T) {
 	s := davTestServer(t)
 	doc := uploadPapers(t, s, 1)[0]
-	staged := filepath.Join(t.TempDir(), "new.pdf")
+	staged := filepath.Join(testLibraryDir(t), "new.pdf")
 	if e := os.WriteFile(staged, testPDF(1), 0600); e != nil {
 		t.Fatal(e)
 	}

@@ -175,7 +175,15 @@ func TestConversionDoesNotBlockCaptionTranslation(t *testing.T) {
 		t.Fatalf("conversion ran inside the text stage: %+v", items[0])
 	}
 	// The image queue converts it on its own.
-	go drainConversions(t, s, 1)
+	// Seeing the saved Markdown is not a completion barrier: the queue
+	// still checks for more work and recovers interrupted rows in a defer.
+	// Join it before the fixture closes SQLite, including on a failed assertion.
+	drained := make(chan struct{})
+	go func() {
+		defer close(drained)
+		drainConversions(t, s, 1)
+	}()
+	t.Cleanup(func() { <-drained })
 	waitFormulaSignal(t, formulaStarted)
 	unblock()
 	waitFor(t, func() bool {

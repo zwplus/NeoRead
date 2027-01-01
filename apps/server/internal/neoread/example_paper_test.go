@@ -11,7 +11,7 @@ import (
 )
 
 func TestNewLibraryExample(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	s, err := OpenLibrary(root)
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestExampleAfterReaderMigration(t *testing.T) {
 }
 
 func TestExampleInitializationRecovery(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	s, err := OpenStore(root)
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +189,7 @@ func TestExampleInitializationRecovery(t *testing.T) {
 }
 
 func TestExamplePreservesOrphanedLibraryFiles(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	path := filepath.Join(root, "papers", "user.pdf")
 	os.MkdirAll(filepath.Dir(path), 0700)
 	os.WriteFile(path, []byte("user content"), 0600)
@@ -210,7 +210,7 @@ func TestExamplePreservesOrphanedLibraryFiles(t *testing.T) {
 }
 
 func TestExampleRecoveryPreservesConflictingFile(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	var paper bundledPaper
 	raw, _ := examplePaper.ReadFile("example-paper/paper.json")
 	json.Unmarshal(raw, &paper)
@@ -277,7 +277,7 @@ const oldExampleScaling = `{
 }`
 
 func TestExampleRepairsHistoricalTranslationsOnOpen(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	s, err := OpenLibrary(root)
 	if err != nil {
 		t.Fatal(err)
@@ -374,7 +374,7 @@ func TestExampleRepairPreservesNonmatchingRecords(t *testing.T) {
 		"pending", "running", "failed", "idle", "deleted", "purged", "no-guide", "imported", "other-guide",
 	} {
 		t.Run(scenario, func(t *testing.T) {
-			root := t.TempDir()
+			root := testLibraryDir(t)
 			s, err := OpenLibrary(root)
 			if err != nil {
 				t.Fatal(err)

@@ -97,7 +97,7 @@ func TestRegisterChatWorkspaceAndCreateSession(t *testing.T) {
 
 func TestDefaultDirectoryBeforeWorkbenchConsent(t *testing.T) {
 	s, _ := prepareConversationFixture(t)
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	t.Setenv("NEOREAD_DOCUMENTS_DIRECTORY", root)
 	const path = "/api/chat-workspaces/default-directory"
 	var preview struct{ Directory string }
@@ -568,7 +568,7 @@ func TestDeleteGlobalChatSession(t *testing.T) {
 }
 
 func TestOpenStorePreservesArchivedSessions(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	store, err := OpenStore(root)
 	if err != nil {
 		t.Fatal(err)

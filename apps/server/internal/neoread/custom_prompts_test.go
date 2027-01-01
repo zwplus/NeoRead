@@ -10,7 +10,7 @@ import (
 )
 
 func TestCustomPromptsSurviveServerRestartAndPortChange(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	open := func() (*Store, *Server) {
 		t.Helper()
 		store, err := OpenStore(root)

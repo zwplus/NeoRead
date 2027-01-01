@@ -383,7 +383,7 @@ func TestEPUBMigrationQuoteRepairSkipsImageText(t *testing.T) {
 }
 
 func TestEPUBMigrationBatchRollbackAndRestart(t *testing.T) {
-	root := t.TempDir()
+	root := testLibraryDir(t)
 	s, err := OpenStore(root)
 	if err != nil {
 		t.Fatal(err)
