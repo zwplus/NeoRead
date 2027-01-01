@@ -4,6 +4,7 @@ import { reportDiagnostic } from "./diagnostics";
 import { api, NoteConflictError } from "@neoread/api";
 import {
   getPaperNote,
+  refreshSavedPaperNotes,
   importWithPaperNotes,
   flushPaperNotes,
   hasPendingPaperNotes,
@@ -58,6 +59,22 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 afterEach(() => vi.useRealTimers());
+it("shows a shorter external edit without overwriting an in-flight local draft", async () => {
+  const { entry, release } = await note();
+  vi.mocked(api.documentNote).mockResolvedValueOnce({ body: "new", revision: "agent-rev" });
+  await refreshSavedPaperNotes();
+  expect(entry.getSnapshot().body).toBe("new");
+  const next = deferred();
+  vi.mocked(api.documentNote).mockReturnValueOnce(next.promise);
+  const refresh = refreshSavedPaperNotes();
+  entry.edit("local draft");
+  next.resolve("later external change");
+  await refresh;
+  expect(entry.getSnapshot()).toMatchObject({ body: "local draft", status: "dirty" });
+  await entry.flush();
+  expect(api.saveDocumentNote).toHaveBeenCalledWith(expect.any(String), "local draft", "agent-rev");
+  release();
+});
 it("automatically saves the latest text every five seconds", async () => {
   const { entry, release } = await note();
   entry.edit("one");
