@@ -28,18 +28,18 @@ func TestMain(m *testing.M) {
 			if err != nil {
 				return "", err
 			}
-			worker := filepath.Join(root, "dist/main.mjs")
-			args := []string{"build.mjs"}
+			// Use a private output even when a CLI or Vitest is building concurrently.
+			parent, script := filepath.Join(root, "node_modules"), "build.mjs"
 			if runtime.GOOS == "windows" {
-				// Keep the product build for Vitest. For the many fresh Go
-				// workers, resolve the same JS dependencies once per run.
-				bundleDir, err = os.MkdirTemp("", "neoread-test-agent-")
-				if err != nil {
-					return "", err
-				}
-				worker = filepath.Join(bundleDir, "main.mjs")
-				args = []string{"build-test-worker.mjs", worker}
+				// Inline dependencies once per test binary for the many fresh workers.
+				parent, script = "", "build-test-worker.mjs"
 			}
+			bundleDir, err = os.MkdirTemp(parent, ".go-test-agent-")
+			if err != nil {
+				return "", err
+			}
+			worker := filepath.Join(bundleDir, "main.mjs")
+			args := []string{script, worker}
 			build := exec.Command(piTestNode, args...)
 			build.Dir = root
 			build.Env = baseEnv
@@ -64,7 +64,21 @@ func TestMain(m *testing.M) {
 	if err := os.Setenv("NEOREAD_DOCUMENTS_DIRECTORY", documents); err != nil {
 		panic(err)
 	}
+	// Default skill discovery must never inspect the developer's home.
+	home, err := os.MkdirTemp("", "neoread-skill-home-")
+	if err != nil {
+		panic(err)
+	}
+	for _, key := range []string{"HOME", "USERPROFILE"} {
+		if err := os.Setenv(key, home); err != nil {
+			panic(err)
+		}
+	}
 	code := m.Run()
+	if err := os.RemoveAll(home); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		code = 1
+	}
 	if bundleDir != "" {
 		if err := os.RemoveAll(bundleDir); err != nil {
 			fmt.Fprintln(os.Stderr, err)

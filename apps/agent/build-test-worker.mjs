@@ -1,7 +1,6 @@
 // Go integration tests start hundreds of independent Node processes.
 // Inline the locked JS dependencies once per test binary so that each worker
 // does not resolve thousands of files. Do not reuse processes or test data.
-import "./build.mjs";
 import { build, transform } from "esbuild";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -10,7 +9,7 @@ import { pathToFileURL } from "node:url";
 if (!process.argv[2]) throw new Error("Missing temporary test worker path");
 
 await build({
-  entryPoints: ["dist/main.mjs"],
+  entryPoints: ["src/main.ts"],
   bundle: true,
   platform: "node",
   format: "esm",

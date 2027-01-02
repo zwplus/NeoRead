@@ -1,3 +1,4 @@
+import { agentEntry } from "./worker-fixture";
 import {
   createServer as createHTTPServer,
   type IncomingMessage,
@@ -60,11 +61,11 @@ const testImage = {
   data: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR4nGP4z8DAAMIM/4EAAB/uBfsL2WiLAAAAAElFTkSuQmCC",
 };
 // Repeated RPC probes still get a fresh Node process per request sequence.
-// Other worker tests below continue to launch the production dist entry point.
-let responseEntry = "dist/main.mjs";
+// Other worker tests launch the isolated production build.
+let responseEntry: string;
 beforeAll(async () => {
   if (process.platform !== "win32") {
-    execFileSync(process.execPath, ["build.mjs"], { cwd: root });
+    responseEntry = agentEntry;
     return;
   }
   const directory = await mkdtemp(join(tmpdir(), "neoread-test-responses-"));
@@ -176,7 +177,7 @@ test("SDK worker bridges only registered tools and resumes accepted history", as
     ],
   };
   async function run(entries?: unknown[]) {
-    const child = spawn(process.execPath, ["dist/main.mjs"], { cwd: root });
+    const child = spawn(process.execPath, [agentEntry], { cwd: root });
     let stderr = "";
     child.stderr.on("data", (chunk) => {
       stderr += chunk;
@@ -409,7 +410,7 @@ test("Work exposes native tools, project resources and MCP alongside reading", a
       },
     }),
   );
-  const child = spawn(process.execPath, [join(root, "dist/main.mjs")], {
+  const child = spawn(process.execPath, [agentEntry], {
     cwd: root,
     env: { ...process.env, PI_CODING_AGENT_DIR: agentDir },
   });
@@ -641,7 +642,7 @@ test.each(["truncated", "anthropic", "refusal"])(
       upstream.listen(0, "127.0.0.1", resolve),
     );
     const base = `http://127.0.0.1:${(upstream.address() as { port: number }).port}/relay`;
-    const child = spawn(process.execPath, ["dist/main.mjs"], { cwd: root });
+    const child = spawn(process.execPath, [agentEntry], { cwd: root });
     const events: any[] = [];
     let stderr = "";
     child.stderr.on("data", (chunk) => (stderr += chunk));
@@ -1044,7 +1045,7 @@ test.each([false, true])(
     });
     upstream.listen(0, "127.0.0.1");
     await once(upstream, "listening");
-    const child = spawn(process.execPath, ["dist/main.mjs"], { cwd: root });
+    const child = spawn(process.execPath, [agentEntry], { cwd: root });
     type WorkerEvent = { type: string; id?: string; entries?: FileEntry[] };
     const events: WorkerEvent[] = [];
     const send = (frame: object) =>
@@ -2417,7 +2418,7 @@ test.each([200, 400])(
     );
     const child = spawn(
       process.execPath,
-      ["--import", pathToFileURL(preload).href, "dist/main.mjs"],
+      ["--import", pathToFileURL(preload).href, agentEntry],
       { cwd: root },
     );
     const exited = once(child, "exit");
@@ -2560,7 +2561,7 @@ test.each([
     );
     const child = spawn(
       process.execPath,
-      ["--import", pathToFileURL(preload).href, "dist/main.mjs"],
+      ["--import", pathToFileURL(preload).href, agentEntry],
       { cwd: root },
     );
     const exited = once(child, "close");
@@ -2763,7 +2764,7 @@ test("Google Generative AI bridges tools, preserves thought signatures, and clas
   );
   const base = `http://127.0.0.1:${(upstream.address() as { port: number }).port}/v1beta`;
   const run = async (key = "AIza-fixture-secret") => {
-    const child = spawn(process.execPath, ["dist/main.mjs"], { cwd: root });
+    const child = spawn(process.execPath, [agentEntry], { cwd: root });
     const events: any[] = [];
     let stderr = "";
     child.stderr.on("data", (chunk) => (stderr += chunk));

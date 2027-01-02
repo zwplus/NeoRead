@@ -6,6 +6,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { once } from "node:events";
 import { text } from "node:stream/consumers";
 import { agentNetwork } from "./agent-network.mjs";
+import { buildIsolatedAgent } from "./agent-build.mjs";
 
 // Tools run under a fresh home, not the invoking shell's credential environment.
 const args = process.argv.slice(2);
@@ -15,7 +16,18 @@ const bin = join(home, process.platform === "win32" ? "agent.exe" : "agent");
 const build = {
   PATH: process.env.PATH,
   HOME: process.env.HOME,
+  TMPDIR: process.env.TMPDIR,
   USERPROFILE: process.env.USERPROFILE,
+  // A Windows Go installation may keep its toolchain outside USERPROFILE.
+  // These paths are build-only and never passed to the running agent.
+  ...(process.platform === "win32" && {
+    GOPATH: process.env.GOPATH,
+    GOMODCACHE: process.env.GOMODCACHE,
+    GOCACHE: process.env.GOCACHE,
+    LOCALAPPDATA: process.env.LOCALAPPDATA,
+    TEMP: home,
+    TMP: home,
+  }),
   SystemRoot: process.env.SystemRoot,
   GOMAXPROCS: "2",
   GOFLAGS: "-p=1",
@@ -27,11 +39,7 @@ let corpusDir;
 try {
   if (smoke && args.length !== 2)
     throw Error("--smoke 使用固定参数，请单独运行 pnpm agent:run --smoke");
-  execFileSync(process.execPath, ["build.mjs"], {
-    cwd: "apps/agent",
-    env: build,
-    stdio: ["ignore", "inherit", "inherit"],
-  });
+  const agent = buildIsolatedAgent(build);
   execFileSync("go", ["build", "-o", bin, "./cmd/neoread-agent"], {
     cwd: "apps/server",
     env: build,
@@ -44,9 +52,15 @@ try {
     PATH: process.env.PATH,
     SystemRoot: process.env.SystemRoot,
     HOME: home,
+    TMPDIR: home,
     USERPROFILE: home,
+    ...(process.platform === "win32" && {
+      TEMP: home,
+      TMP: home,
+      PATHEXT: process.env.PATHEXT,
+    }),
     NEOREAD_DOCUMENTS_DIRECTORY: home,
-    NEOREAD_AGENT: resolve("apps/agent/dist/main.mjs"),
+    NEOREAD_AGENT: agent,
     NEOREAD_NODE: node,
     NEOREAD_AGENT_PDF: resolve("apps/processor/agent-pdf.mjs"),
     NEOREAD_PROCESSOR: resolve("apps/processor/dist/main.mjs"),

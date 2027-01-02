@@ -1,3 +1,4 @@
+import { agentEntry } from "./worker-fixture";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { expect, test } from "vitest";
@@ -105,7 +106,7 @@ test("negotiates strict routed requests and results", () => {
   ).toBe(false);
 });
 test("rejects incompatible versions and missing negotiation without leaking values", async () => {
-  const child = spawn(process.execPath, ["dist/main.mjs"], {
+  const child = spawn(process.execPath, [agentEntry], {
     cwd: new URL("..", import.meta.url),
   });
   let output = "",

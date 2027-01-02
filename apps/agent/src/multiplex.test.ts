@@ -1,17 +1,14 @@
-import { spawn, execFileSync } from "node:child_process";
+import { agentEntry } from "./worker-fixture";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 
 test("same provider call ID in two live threads: reversed, cross-thread and stale receipts", async () => {
-  execFileSync(process.execPath, ["build.mjs"], {
-    cwd: new URL("..", import.meta.url),
-  });
   const home = await mkdtemp(join(tmpdir(), "pi-mux-"));
   const server = createServer((req, res) => {
     let raw = "";
@@ -47,7 +44,7 @@ test("same provider call ID in two live threads: reversed, cross-thread and stal
   if (!address || typeof address === "string") throw Error("no upstream");
   const child = spawn(
     process.execPath,
-    [fileURLToPath(new URL("../dist/main.mjs", import.meta.url)), "--resident"],
+    [agentEntry, "--resident"],
     { cwd: home, env: { HOME: home, PATH: process.env.PATH } },
   );
   const timer = setTimeout(() => child.kill(), 10000);

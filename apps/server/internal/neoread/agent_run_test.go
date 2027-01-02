@@ -372,15 +372,16 @@ func TestAgentCLIScriptedApprovalScope(t *testing.T) {
 }
 
 func TestAgentCLIDenialPreventsNativeExecution(t *testing.T) {
+	shell, script, body, command := "bash", "run.sh", "printf blocked > denied.txt", "sh .pi/skills/example/run.sh"
+	if runtime.GOOS == "windows" {
+		shell, script = "powershell", "run.ps1"
+		body, command = "Set-Content -LiteralPath denied.txt -Value blocked", "& .\\.pi\\skills\\example\\run.ps1"
+	}
 	piTestRuntime(t)
 	var calls atomic.Int32
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if calls.Add(1) == 1 {
-			name, command := "bash", "printf blocked > denied.txt"
-			if runtime.GOOS == "windows" {
-				name, command = "powershell", "Set-Content -LiteralPath denied.txt -Value blocked"
-			}
-			writeToolReply(w, name, jsonText(map[string]string{"command": command}))
+			writeToolReply(w, shell, jsonText(map[string]string{"command": command}))
 			return
 		}
 		writeAPIReply(w, "blocked")
@@ -390,6 +391,10 @@ func TestAgentCLIDenialPreventsNativeExecution(t *testing.T) {
 	o.ConfirmWorkspace = o.Workspace
 	o.Permission = "full-access"
 	o.Approval = "each"
+	o.Skill = "example"
+	dir := filepath.Join(o.Workspace, ".pi", "skills", o.Skill)
+	writeLocalSkillTestFile(t, filepath.Join(dir, skillFilename), "---\nname: example\ndescription: Script test\ndisable-model-invocation: true\n---\nRun "+script)
+	writeLocalSkillTestFile(t, filepath.Join(dir, script), body)
 	var out bytes.Buffer
 	if err := RunAgent(t.Context(), o, "", &out, nil); err != nil {
 		t.Fatal(err)
